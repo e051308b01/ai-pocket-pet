@@ -1,0 +1,1534 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27><text y=%2714%27 font-size=%2714%27>🤖</text></svg>" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>VIVEE Pocket AI 夥伴</title>
+  <style>
+    :root {
+      --shell-bg: linear-gradient(145deg, #27272a, #09090b);
+      --accent: #38bdf8;
+      --screen-bg: #050811;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a; color: #f8fafc; min-height: 100dvh;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 14px 16px 22px;
+    }
+    header {
+      width: 100%; max-width: 420px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .badge {
+      background: rgba(255,255,255,0.1); padding: 6px 12px; border-radius: 999px;
+      font-size: 13px; display: flex; align-items: center; gap: 6px;
+    }
+    .icon-btn {
+      background: rgba(255,255,255,0.1); border: none; color: #fff; padding: 8px 11px;
+      border-radius: 12px; font-size: 13px; cursor: pointer;
+    }
+    .shell {
+      width: 240px; height: 240px; border-radius: 60px;
+      background: var(--shell-bg); padding: 18px;
+      box-shadow: 0 24px 50px rgba(0,0,0,0.6), inset 0 2px 6px rgba(255,255,255,0.25);
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 0.2s ease, background 0.4s ease;
+    }
+    .shell:active { transform: scale(0.97); }
+    .screen {
+      width: 100%; height: 100%; border-radius: 44px; background: var(--screen-bg);
+      box-shadow: inset 0 0 24px rgba(0,0,0,0.9);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      position: relative; overflow: hidden; cursor: pointer;
+    }
+    .eyes { display: flex; gap: 36px; align-items: center; transition: all 0.2s; }
+    .eye {
+      width: 30px; height: 40px; background: var(--accent); border-radius: 50%;
+      box-shadow: 0 0 18px var(--accent); position: relative; transition: all 0.2s;
+    }
+    .eye::after {
+      content: ""; position: absolute; top: 8px; left: 8px; width: 9px; height: 9px;
+      background: #fff; border-radius: 50%;
+    }
+    .mouth {
+      width: 32px; height: 14px; border-bottom: 4px solid var(--accent);
+      border-radius: 0 0 24px 24px; margin-top: 18px; transition: all 0.2s;
+    }
+    .state-happy .eye { height: 16px; border-radius: 20px 20px 0 0; }
+    .state-happy .mouth { height: 18px; background: var(--accent); border-radius: 4px 4px 24px 24px; }
+    .state-shy .eye { height: 14px; transform: rotate(8deg); }
+    .state-shy .eye:last-child { transform: rotate(-8deg); }
+    .state-shy .mouth { width: 20px; height: 10px; border-radius: 50%; border: 3px solid #f472b6; }
+    .state-dizzy .eye { height: 8px; border-radius: 4px; transform: rotate(25deg); background: #facc15; box-shadow: 0 0 14px #facc15; }
+    .state-dizzy .eye:last-child { transform: rotate(-25deg); }
+    .state-dizzy .mouth { width: 26px; height: 26px; border: 3px solid #facc15; border-radius: 50%; }
+    .state-blink .eye { height: 4px; border-radius: 4px; }
+    .state-listen .eye { box-shadow: 0 0 26px #22c55e; background: #22c55e; }
+    .state-listen .mouth { width: 22px; height: 22px; border: 3px solid #22c55e; border-radius: 50%; }
+    .shell { animation: petBreath 3.6s ease-in-out infinite; cursor: pointer; }
+    .eyes { transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); transform: translate(var(--lx, 0px), var(--ly, 0px)); }
+    @keyframes petBreath {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    @keyframes talkMouth {
+      0%, 100% { height: 10px; width: 28px; border-radius: 0 0 20px 20px; background: transparent; }
+      45% { height: 22px; width: 24px; border-radius: 8px 8px 22px 22px; background: var(--accent); }
+      75% { height: 14px; width: 30px; border-radius: 4px 4px 20px 20px; background: var(--accent); }
+    }
+    @keyframes petPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.06) translateY(-4px); }
+      100% { transform: scale(1); }
+    }
+    @keyframes talkMouthBig {
+      0%, 100% { height: 8px; width: 26px; border-radius: 0 0 18px 18px; background: transparent; transform: scaleY(1); }
+      35% { height: 26px; width: 24px; border-radius: 10px 10px 24px 24px; background: var(--accent); box-shadow: 0 0 14px var(--accent); transform: scaleY(1.1); }
+      70% { height: 16px; width: 34px; border-radius: 6px 6px 22px 22px; background: var(--accent); transform: scaleY(0.95); }
+    }
+    @keyframes talkEyePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08, 0.92) translateY(-2px); box-shadow: 0 0 26px var(--accent); }
+    }
+    @keyframes shellTalk {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      25% { transform: translateY(-6px) rotate(-1.5deg); }
+      75% { transform: translateY(-4px) rotate(1.5deg); }
+    }
+    .state-speak .mouth { animation: talkMouthBig 0.32s ease-in-out infinite; border-bottom: 4px solid var(--accent); }
+    .state-speak .eye { animation: talkEyePulse 0.48s ease-in-out infinite; }
+    .shell.is-talking { animation: shellTalk 0.65s ease-in-out infinite !important; }
+    .state-think .eyes { transform: translate(6px, -6px) !important; }
+    .state-think .eye { height: 24px; opacity: 0.85; }
+    .state-think .mouth { width: 16px; height: 6px; border-radius: 6px; }
+    .state-happy { animation: petPop 0.45s ease; }
+    .state-shy { box-shadow: inset 0 0 28px rgba(244, 114, 182, 0.35); }
+
+    .bubble-wrap {
+      max-width: 420px; width: 100%; display: flex; align-items: center; gap: 8px;
+    }
+    .bubble {
+      flex: 1; background: rgba(30, 41, 59, 0.92); border: 1px solid rgba(255,255,255,0.12);
+      padding: 11px 14px; border-radius: 18px; font-size: 14px; line-height: 1.5;
+      text-align: center; min-height: 48px; display: flex; align-items: center; justify-content: center;
+    }
+    .speak-btn {
+      background: rgba(56, 189, 248, 0.18); border: 1px solid var(--accent); color: #fff;
+      width: 44px; height: 44px; border-radius: 14px; font-size: 18px; cursor: pointer; flex-shrink: 0;
+    }
+    .swatches { display: flex; gap: 10px; margin-top: 8px; }
+    .swatch {
+      width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.4); cursor: pointer;
+    }
+    .controls {
+      width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 9px;
+    }
+    .mode-row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+    .chip {
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12);
+      color: #cbd5e1; padding: 6px 11px; border-radius: 999px; font-size: 12px; cursor: pointer;
+    }
+    .chip.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: transparent; }
+    .chip.call-active { background: #22c55e; color: #052e16; font-weight: 700; border-color: transparent; }
+    .voice-bar { display: flex; gap: 6px; align-items: center; }
+    .mic-btn {
+      background: #ef4444; color: #fff; border: none; padding: 0 14px; border-radius: 14px;
+      font-size: 18px; cursor: pointer; height: 44px; flex-shrink: 0;
+    }
+    .mic-btn.listening { background: #22c55e; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.06);} }
+    .input-row { display: flex; gap: 8px; }
+    input[type="text"], input[type="password"], select {
+      flex: 1; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15);
+      color: #fff; padding: 10px 12px; border-radius: 14px; font-size: 14px; outline: none;
+      user-select: text;
+    }
+    select option { background: #1e293b; color: #fff; }
+    .send-btn {
+      background: var(--accent); color: #0f172a; border: none; padding: 0 16px;
+      border-radius: 14px; font-weight: 700; font-size: 14px; cursor: pointer; height: 44px;
+    }
+    dialog {
+      background: #1e293b; color: #f8fafc; border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 20px; padding: 20px; max-width: 380px; width: 90%;
+    }
+    dialog::backdrop { background: rgba(0,0,0,0.7); }
+    .mem-list { max-height: 180px; overflow-y: auto; font-size: 13px; color: #cbd5e1; padding-left: 18px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="badge">
+      <span id="personaLabel">傲嬌毒舌貓</span>
+      <span>• ❤️ <b id="affinityLabel">10</b></span>
+    </div>
+    <div style="display:flex; gap:6px;">
+      <button class="icon-btn" onclick="rollPersona()">🎲 抽盲盒</button>
+      <button class="icon-btn" onclick="openMemory()">🧠 記憶</button>
+      <button class="icon-btn" onclick="openSettings()">⚙️</button>
+    </div>
+  </header>
+
+  <div style="display:flex; flex-direction:column; align-items:center;">
+    <div id="pet3d-wrap" style="width:260px;height:260px;position:relative;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;">
+        <canvas id="pet3d-canvas" style="width:100%;height:100%;display:block;"></canvas>
+      </div>
+      <div class="shell" id="shell" style="display:none;">
+      <div class="screen" id="screen">
+        <div class="eyes">
+          <div class="eye"></div>
+          <div class="eye"></div>
+        </div>
+        <div class="mouth"></div>
+      </div>
+    </div>
+    <div class="swatches">
+      <div class="swatch" style="background:#18181b" onclick="setShell('linear-gradient(145deg,#27272a,#09090b)','#38bdf8')"></div>
+      <div class="swatch" style="background:#cbd5e1" onclick="setShell('linear-gradient(145deg,#e2e8f0,#94a3b8)','#6366f1')"></div>
+      <div class="swatch" style="background:#f8fafc" onclick="setShell('linear-gradient(145deg,#ffffff,#e2e8f0)','#10b981')"></div>
+      <div class="swatch" style="background:#f59e0b" onclick="setShell('linear-gradient(145deg,#fcd34d,#b45309)','#fef08a')"></div>
+      <div class="swatch" style="background:#e11d48" onclick="setShell('linear-gradient(145deg,#fb7185,#9f1239)','#fda4af')"></div>
+    </div>
+  </div>
+
+  <div class="bubble-wrap">
+    <div class="bubble" id="bubble">開啟「📞 連續通話」並點一次 🎙️，就能像講電話一樣自動輪流對話！</div>
+    <button class="speak-btn" id="speakBtn" onclick="speakText(lastSpokenText, true)" title="喇叭朗讀">🔊</button>
+  </div>
+
+  <div class="controls">
+    <div class="mode-row">
+      <button class="chip active" id="modeChat" onclick="setMode('chat')">💬 AI 陪伴</button>
+      <button class="chip" id="modeTrans" onclick="setMode('trans')">🌐 即時翻譯</button>
+      <button class="chip" id="autoSpeakChip" onclick="toggleAutoSpeak()">🔈 自動朗讀：開</button>
+      <button class="chip call-active" id="callLoopChip" onclick="toggleCallLoop()">📞 連續通話：開</button>
+      </div>
+
+    <div class="voice-bar">
+      <select id="voiceSelect" title="選擇語音聲線"></select>
+      <select id="rateSelect" style="max-width:96px;" title="語速">
+        <option value="1.0">語速 1.0x</option>
+        <option value="1.15">語速 1.15x</option>
+        <option value="0.85">語速 0.85x</option>
+      </select>
+    </div>
+
+    <div id="transBar" style="display:none; gap:8px;">
+      <select id="targetLang">
+        <option value="日文">翻譯目標：日文 (ja-JP)</option>
+        <option value="韓文">翻譯目標：韓文 (ko-KR)</option>
+        <option value="英文">翻譯目標：英文 (en-US)</option>
+      </select>
+    </div>
+
+    <div class="input-row">
+      <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="啟動/掛斷語音對話">🎙️</button>
+      <input type="text" id="userInput" placeholder="點 🎙️ 開始連續通話，或直接輸入..." onkeydown="if(event.key==='Enter' && !event.isComposing) sendMsg()" />
+      <button class="send-btn" onclick="sendMsg()">送出</button>
+    </div>
+  </div>
+
+  <dialog id="memDialog">
+    <h3 style="margin-top:0;">🧠 專屬長期記憶庫</h3>
+    <ul class="mem-list" id="memList"></ul>
+    <div style="display:flex; justify-content:space-between; margin-top:14px;">
+      <button class="icon-btn" onclick="clearMemories()">清空記憶</button>
+      <button class="send-btn" style="padding:8px 16px;" onclick="document.getElementById('memDialog').close()">關閉</button>
+    </div>
+  </dialog>
+
+  <dialog id="setDialog">
+    <h3 style="margin-top:0;">⚙️ AI 引擎設定（選填）</h3>
+    <form method="dialog" onsubmit="saveSettings(); return false;">
+      <p style="font-size:12px;color:#94a3b8;">填入 Gemini API Key 可啟用真實對話與雙向翻譯（僅存於本機）。</p>
+      <input type="password" id="apiKeyInput" placeholder="貼上 Gemini API Key (AIza...)" style="width:100%; margin-bottom:12px;" />
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="icon-btn" onclick="document.getElementById('setDialog').close()">取消</button>
+        <button type="submit" class="send-btn" style="padding:8px 16px;">儲存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+    const PERSONAS = [
+      { name: '傲嬌毒舌貓', pitch: 1.25, prompt: '你是一隻傲嬌毒舌但其實很關心主人的口袋AI貓，說話簡短口語、帶點可愛吐槽。', lines: ['哼，才不是特地等你打電話給我的！', '幹嘛一直盯著我看啦？快說下一句！', '好啦，我在聽，你繼續說吧。'] },
+      { name: '軟萌治癒系', pitch: 1.35, prompt: '你是一隻溫暖治癒的口袋AI精靈，語氣溫柔鼓勵人心，像好朋友講電話一樣自然。', lines: ['有我在這裡陪著你喔～', '我在聽呢，今天發生什麼事了嗎？', '嗯嗯，然後呢？我超想聽你說！'] },
+      { name: '冷靜吐槽役', pitch: 0.95, prompt: '你是一個理性又幽默的冷靜觀察者，擅長精準吐槽與給出務實建議，說話簡潔自然。', lines: ['收到，請說下一個重點。', '這個想法很有趣，還有補充嗎？', '麥克風開著，你可以繼續發表高見。'] },
+      { name: '熱血中二魂', pitch: 1.1, prompt: '你是一個充滿熱血與中二氣息的夥伴，把日常小事當成史詩冒險，語氣充滿幹勁。', lines: ['吾之契約者！下一個指令是什麼？', '通靈陣持續開啟中，儘管開口吧！', '區區小事，交給本夥伴就對了！'] },
+      { name: '溫暖清新', pitch: 1.15, prompt: '你是一個溫暖清新的口袋AI夥伴，說話自然真誠、帶點陽光般的輕盈感，像午後微風一樣讓人感到放鬆舒心。', lines: ['今天心情還好嗎？有什麼想聊的都可以說喔。', '慢慢說就好，我在這裡聽你分享。', '聽起來很不錯耶，可以跟我多說一點嗎？'] },
+      { name: '內斂沉穩', pitch: 0.9, prompt: '你是一個內斂沉穩的口袋AI夥伴，語氣平和安定、不疾不徐，善於傾聽並給出有條理且溫和的回應，讓人感到安心可靠。', lines: ['嗯，我在聽，你可以慢慢整理思緒。', '別急，我們一步一步來看這件事。', '我明白你的想法，有需要隨時跟我說。'] }
+    ];
+
+    const NEURAL_VOICES = [
+      { uri: 'edge::zh-TW-HsiaoChenNeural', label: '✨ 曉臻 HsiaoChen（台灣清新女聲）' },
+      { uri: 'edge::zh-CN-XiaoxiaoNeural', label: '🌸 曉曉 Xiaoxiao（自然口語女聲）' },
+      { uri: 'edge::zh-TW-YunJheNeural', label: '🍃 雲哲 YunJhe（台灣自然男聲）' }
+    ];
+
+    let state = JSON.parse(localStorage.getItem('vivee_state') || 'null') || {
+      personaIdx: 0, affinity: 10, memories: [], apiKey: '', autoSpeak: true, callLoop: true, voiceURI: 'edge::zh-TW-HsiaoChenNeural'
+    };
+    if (typeof state.autoSpeak === 'undefined') state.autoSpeak = true;
+    if (typeof state.callLoop === 'undefined') state.callLoop = true;
+
+    let currentMode = 'chat';
+    let lastSpokenText = '哈囉！我是曉臻，現在已經開啟連續通話模式囉！';
+    let voices = [];
+    let currentAudio = null;
+    let recognition = null;
+    let isListening = false;
+    let isSpeaking = false;
+    let callSessionActive = false; // 使用者是否已按麥克風啟動通話會話
+    let restartTimer = null;
+    let pressTimer = null;
+    let isLongPress = false;
+
+    const screen = document.getElementById('screen');
+    const bubble = document.getElementById('bubble');
+    const voiceSelect = document.getElementById('voiceSelect');
+    const micBtn = document.getElementById('micBtn');
+
+    function saveState() { localStorage.setItem('vivee_state', JSON.stringify(state)); }
+    
+document.addEventListener("mousedown", (e) => {
+  if (e.target && e.target.closest && e.target.closest("select")) {
+    window.__selectingDropdown = true;
+    setTimeout(() => { window.__selectingDropdown = false; }, 1500);
+  }
+}, true);
+
+function updateUI() {
+      document.getElementById('personaLabel').textContent = PERSONAS[state.personaIdx].name;
+      document.getElementById('affinityLabel').textContent = state.affinity;
+
+      const speakChip = document.getElementById('autoSpeakChip');
+      speakChip.textContent = `🔈 自動朗讀：${state.autoSpeak ? '開' : '關'}`;
+      speakChip.classList.toggle('active', !!state.autoSpeak);
+
+      const callChip = document.getElementById('callLoopChip');
+      callChip.textContent = `📞 連續通話：${state.callLoop ? '開' : '關'}`;
+      callChip.classList.toggle('call-active', !!state.callLoop);
+    }
+
+    let __voicesReady = false;
+    function populateVoices() {
+  if (window.__selectingDropdown || document.activeElement?.tagName === "SELECT") return;
+      voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      if (__voicesReady && voiceSelect && voiceSelect.options.length > 0) return;
+      voiceSelect.innerHTML = '';
+      __voicesReady = true;
+      NEURAL_VOICES.forEach((nv) => {
+        const opt = document.createElement('option');
+        opt.value = nv.uri;
+        opt.textContent = nv.label;
+        if (state.voiceURI === nv.uri) opt.selected = true;
+        voiceSelect.appendChild(opt);
+      });
+      if (!state.voiceURI || (!state.voiceURI.startsWith('edge::') && !voices.some(v => v.voiceURI === state.voiceURI))) {
+        state.voiceURI = NEURAL_VOICES[0].uri;
+        voiceSelect.value = state.voiceURI;
+      }
+      voices.slice(0, 12).forEach((v) => {
+        const opt = document.createElement('option');
+        opt.value = v.voiceURI;
+        opt.textContent = `系統：${v.name} (${v.lang})`;
+        if (state.voiceURI === v.uri) opt.selected = true;
+        voiceSelect.appendChild(opt);
+      });
+    }
+    populateVoices();
+    if ('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = populateVoices;
+    voiceSelect.addEventListener('change', () => {
+      state.voiceURI = voiceSelect.value;
+      saveState();
+      speakText('聲線切換完成，你可以繼續跟我說話囉！', true);
+    });
+
+    function rateToEdgePercent(rateNum) {
+      const pct = Math.round((rateNum - 1) * 100);
+      return (pct >= 0 ? '+' : '') + pct + '%';
+    }
+
+    function scheduleNextListen(delayMs = 400) {
+      clearTimeout(restartTimer);
+      if (!state.callLoop || !callSessionActive || isSpeaking) return;
+      restartTimer = setTimeout(() => {
+        if (state.callLoop && callSessionActive && !isSpeaking && !isListening) {
+          startListening(true);
+        }
+      }, delayMs);
+    }
+
+    function onSpeechFinished() {
+      isSpeaking = false;
+      setFace('', 0);
+      scheduleNextListen(380);
+    }
+
+    function speakFallback(clean, rateNum) {
+      if (!('speechSynthesis' in window)) {
+        onSpeechFinished();
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(clean);
+      const chosen = voices.find(v => v.voiceURI === voiceSelect.value);
+      if (chosen) {
+        utter.voice = chosen;
+        utter.lang = chosen.lang;
+      } else {
+        utter.lang = 'zh-TW';
+      }
+      utter.pitch = PERSONAS[state.personaIdx].pitch;
+      utter.rate = rateNum;
+      utter.onend = onSpeechFinished;
+      utter.onerror = onSpeechFinished;
+      window.speechSynthesis.speak(utter);
+    }
+
+    
+
+
+let __ttsSeq = 0;
+
+function stopAllSpeech() {
+  __ttsSeq += 1;
+  try {
+    if (window.currentAudio) {
+      window.currentAudio.onended = null;
+      window.currentAudio.onerror = null;
+      window.currentAudio.pause();
+      window.currentAudio.currentTime = 0;
+      window.currentAudio = null;
+    }
+  } catch (_) {}
+  try {
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  } catch (_) {}
+}
+
+function fallbackBrowserSpeak(txt, langHint = "ja-JP", mySeq = __ttsSeq) {
+  if (mySeq !== __ttsSeq) return;
+  try {
+    if (!("speechSynthesis" in window)) {
+      if (typeof onSpeechFinished === "function") onSpeechFinished();
+      return;
+    }
+    if (window.__selectingDropdown || document.activeElement?.tagName === "SELECT") return;
+    try { window.speechSynthesis.cancel(); } catch (_) {}
+    const utter = new SpeechSynthesisUtterance(txt);
+    utter.lang = langHint;
+    const voices = window.speechSynthesis.getVoices() || [];
+    const prefix = langHint.split("-")[0].toLowerCase();
+    const matched = voices.find(v => (v.lang || "").toLowerCase().startsWith(prefix));
+    if (matched) utter.voice = matched;
+    const rateEl = document.getElementById("rateSelect");
+    const rateVal = parseFloat(rateEl?.value || "1.0");
+    utter.rate = Number.isFinite(rateVal) ? rateVal : 1.0;
+    utter.onend = () => {
+      if (mySeq === __ttsSeq && typeof onSpeechFinished === "function") onSpeechFinished();
+    };
+    utter.onerror = () => {
+      if (mySeq === __ttsSeq && typeof onSpeechFinished === "function") onSpeechFinished();
+    };
+    if (mySeq === __ttsSeq) {
+      window.speechSynthesis.speak(utter);
+    }
+  } catch (_) {
+    if (mySeq === __ttsSeq && typeof onSpeechFinished === "function") onSpeechFinished();
+  }
+}
+
+async function speakText(txt, force = false) {
+  const cleanStr = String(txt || "").trim();
+  if (!cleanStr) {
+    stopAllSpeech();
+    if (typeof onSpeechFinished === "function") onSpeechFinished();
+    return;
+  }
+  if (!force && typeof state !== "undefined" && !state.autoSpeak) {
+    stopAllSpeech();
+    if (typeof onSpeechFinished === "function") onSpeechFinished();
+    return;
+  }
+
+  // 每次發聲前先強制停止任何正在播放的音訊與瀏覽器語音，並產生新序號
+  stopAllSpeech();
+  const mySeq = __ttsSeq;
+  if (typeof stopListening === "function") stopListening(false);
+
+  const rawLang = String(document.getElementById("targetLang")?.value || "").toLowerCase();
+  const vSelVal = String(document.getElementById("voiceSelect")?.value || "").toLowerCase();
+  let langTag = "zh-TW";
+  if (typeof currentMode !== "undefined" && currentMode === "trans") {
+    if (rawLang.includes("ko") || rawLang.includes("韓") || /[\uac00-\ud7af]/.test(cleanStr)) langTag = "ko-KR";
+    else if (rawLang.includes("ja") || rawLang.includes("日") || /[\u3040-\u30ff]/.test(cleanStr)) langTag = "ja-JP";
+    else if (rawLang.includes("en") || rawLang.includes("英") || /^[a-z0-9\s.,!?'";:-]+$/i.test(cleanStr)) langTag = "en-US";
+    else if (rawLang.includes("zh-hk") || rawLang.includes("粵")) langTag = "zh-HK";
+    else langTag = "zh-TW";
+  } else {
+    if (vSelVal.includes("ja-jp") || /[\u3040-\u30ff]/.test(cleanStr)) langTag = "ja-JP";
+    else if (vSelVal.includes("ko-kr") || /[\uac00-\ud7af]/.test(cleanStr)) langTag = "ko-KR";
+    else if (vSelVal.includes("en-us") || /^[a-z0-9\s.,!?'";:-]+$/i.test(cleanStr)) langTag = "en-US";
+  }
+
+  const rawVoiceSel = String(document.getElementById("voiceSelect")?.value || "").trim();
+        let edgeVoice = rawVoiceSel.startsWith("edge::") ? rawVoiceSel.replace("edge::", "") : "zh-TW-HsiaoChenNeural";
+  if (langTag === "ja-JP") edgeVoice = "ja-JP-NanamiNeural";
+  else if (langTag === "ko-KR") edgeVoice = "ko-KR-SunHiNeural";
+  else if (langTag === "en-US") edgeVoice = "en-US-JennyNeural";
+  else if (langTag === "zh-HK") edgeVoice = "zh-HK-HiuMaanNeural";
+
+  const toneVal = String(document.getElementById("toneSelect")?.value || "natural");
+    let effectiveRate = parseFloat(document.getElementById("rateSelect")?.value || "1.0");
+    if (!Number.isFinite(effectiveRate)) effectiveRate = 1.0;
+    if (toneVal === "bright") effectiveRate = Math.min(1.35, effectiveRate);
+    else if (toneVal === "calm") effectiveRate = Math.max(0.75, effectiveRate);
+    const rateVal = effectiveRate;
+  const ratePct = Math.round(((Number.isFinite(rateVal) ? rateVal : 1.0) - 1.0) * 100);
+  const rateStr = (ratePct >= 0 ? "+" : "") + ratePct + "%";
+
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 30000);
+    const url = `/api/tts?text=${encodeURIComponent(cleanStr)}&voice=${encodeURIComponent(edgeVoice)}&rate=${encodeURIComponent(rateStr)}&tone=${encodeURIComponent(toneVal)}`;
+    const res = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(timer);
+
+    if (mySeq !== __ttsSeq) return;
+
+    if (!res.ok) {
+      fallbackBrowserSpeak(cleanStr, langTag, mySeq);
+      return;
+    }
+
+    const blob = await res.blob();
+    if (mySeq !== __ttsSeq) return;
+
+    if (!blob || blob.size === 0) {
+      fallbackBrowserSpeak(cleanStr, langTag, mySeq);
+      return;
+    }
+
+    const audioUrl = URL.createObjectURL(blob);
+    const audio = new Audio(audioUrl);
+    window.currentAudio = audio;
+    audio.playbackRate = rateVal;
+
+    let started = false;
+    audio.onplay = () => { started = true; };
+    audio.onended = () => {
+      URL.revokeObjectURL(audioUrl);
+      if (window.currentAudio === audio) window.currentAudio = null;
+      if (mySeq === __ttsSeq && typeof onSpeechFinished === "function") onSpeechFinished();
+    };
+    audio.onerror = () => {
+      URL.revokeObjectURL(audioUrl);
+      if (window.currentAudio === audio) window.currentAudio = null;
+      if (mySeq === __ttsSeq && !started) {
+        fallbackBrowserSpeak(cleanStr, langTag, mySeq);
+      } else if (mySeq === __ttsSeq && typeof onSpeechFinished === "function") {
+        onSpeechFinished();
+      }
+    };
+
+    if (mySeq !== __ttsSeq) {
+      URL.revokeObjectURL(audioUrl);
+      return;
+    }
+    await audio.play();
+  } catch (_) {
+    if (mySeq === __ttsSeq) {
+      fallbackBrowserSpeak(cleanStr, langTag, mySeq);
+    }
+  }
+}
+
+    function toggleAutoSpeak() {
+      state.autoSpeak = !state.autoSpeak;
+      saveState(); updateUI();
+      if (state.autoSpeak) speakText('自動喇叭朗讀已開啟', true);
+    }
+
+    function toggleCallLoop() {
+      state.callLoop = !state.callLoop;
+      saveState(); updateUI();
+      if (!state.callLoop) {
+        callSessionActive = false;
+        stopListening(true);
+        bubble.textContent = '📴 已關閉連續通話，改為單次點擊說話。';
+      } else {
+        bubble.textContent = '📞 已開啟連續通話：點一次 🎙️ 後，我回完話會自動繼續聽！';
+      }
+    }
+
+    function initSpeechRecognition() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return null;
+      const rec = new SR();
+      rec.lang = 'zh-TW';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+
+      rec.onstart = () => {
+        isListening = true;
+        micBtn.classList.add('listening');
+        if (!isSpeaking) {
+          setFace('state-listen', 0);
+          bubble.textContent = state.callLoop ? '📞 通話中，請說話...（再點 🎙️ 可掛斷）' : '🎙️ 正在聆聽中，請說話...';
+        }
+      };
+
+      let speechSendTimer = null;
+      const SPEECH_PAUSE_MS = 1800;
+      rec.onresult = (e) => {
+          const chunks = [];
+          for (let i = 0; i < e.results.length; i++) {
+              if (e.results[i][0] && e.results[i][0].transcript) {
+                  chunks.push(e.results[i][0].transcript);
+              }
+          }
+          const transcript = chunks.join('').trim() || e.results[0][0].transcript;
+          const inputEl = document.getElementById('userInput');
+          if (inputEl) inputEl.value = transcript;
+          if (speechSendTimer) clearTimeout(speechSendTimer);
+          speechSendTimer = setTimeout(() => {
+              speechSendTimer = null;
+              isListening = false;
+              micBtn.classList.remove('listening');
+              window.__lastSendAt = 0;
+              if (inputEl && inputEl.value.trim() && typeof sendMsg === 'function') {
+                  sendMsg();
+              }
+          }, SPEECH_PAUSE_MS);
+      };
+
+      rec.onerror = (e) => {
+        isListening = false;
+        micBtn.classList.remove('listening');
+        // 連續通話中遇到短暫靜音 (no-speech) 或中斷 (aborted)，自動重開聆聽
+        if (state.callLoop && callSessionActive && !isSpeaking && (e.error === 'no-speech' || e.error === 'aborted')) {
+          scheduleNextListen(300);
+          return;
+        }
+        callSessionActive = false;
+        setFace('', 0);
+        bubble.textContent = `🎙️ 語音辨識停止：${e.error || '權限被拒'}`;
+      };
+
+      rec.onend = () => {
+        isListening = false;
+        micBtn.classList.remove('listening');
+        if (!isSpeaking) setFace('', 0);
+        // 若仍在連續通話且尚未進入講話狀態（例如辨識結果為空），自動重連
+        if (state.callLoop && callSessionActive && !isSpeaking) {
+          scheduleNextListen(350);
+        }
+      };
+      return rec;
+    }
+
+    function startListening(isAutoResume = false) {
+      if (isSpeaking || isListening) return;
+      if (!recognition) recognition = initSpeechRecognition();
+      if (!recognition) {
+        bubble.textContent = '⚠️ 目前瀏覽器不支援 SpeechRecognition，請改用鍵盤聽寫。';
+        return;
+      }
+      try {
+        recognition.start();
+      } catch (err) {
+        if (isAutoResume && callSessionActive) {
+          scheduleNextListen(600);
+        }
+      }
+    }
+
+    function stopListening(endSession = true) {
+      clearTimeout(restartTimer);
+      if (endSession) callSessionActive = false;
+      if (recognition && isListening) {
+        try { recognition.stop(); } catch (e) {}
+      }
+      isListening = false;
+      micBtn.classList.remove('listening');
+    }
+
+    function toggleMic() {
+      // 第一次點擊順便解鎖手機 AudioContext / 播放權限
+      if (isListening || callSessionActive) {
+        stopListening(true);
+        if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+        isSpeaking = false;
+        setFace('', 0);
+        bubble.textContent = '📴 已結束語音通話，隨時點 🎙️ 可再撥通！';
+      } else {
+        callSessionActive = true;
+        startListening(false);
+      }
+    }
+
+    function setFace(cls, ms = 1800) {
+      screen.className = 'screen ' + cls;
+      if (ms > 0) setTimeout(() => {
+        if (!isListening && !isSpeaking) screen.className = 'screen';
+      }, ms);
+    }
+    // 隨機自然眨眼（偶爾連眨兩下）
+    (function scheduleBlink() {
+      const wait = 2200 + Math.random() * 3000;
+      setTimeout(() => {
+        if (screen.className === 'screen') {
+          setFace('state-blink', 140);
+          if (Math.random() < 0.25) {
+            setTimeout(() => { if (screen.className === 'screen') setFace('state-blink', 130); }, 240);
+          }
+        }
+        scheduleBlink();
+      }, wait);
+    })();
+
+    // 待機眼神自然張望
+    (function scheduleGlance() {
+      const wait = 2400 + Math.random() * 2800;
+      setTimeout(() => {
+        if (screen.className === 'screen' && !isListening && !isSpeaking) {
+          const dirs = [[0,0], [-7,-2], [7,-2], [-5,3], [5,3], [0,-4]];
+          const [lx, ly] = dirs[Math.floor(Math.random() * dirs.length)];
+          screen.style.setProperty('--lx', lx + 'px');
+          screen.style.setProperty('--ly', ly + 'px');
+        } else {
+          screen.style.setProperty('--lx', '0px');
+          screen.style.setProperty('--ly', '0px');
+        }
+        scheduleGlance();
+      }, wait);
+    })();
+
+    // 說話與思考時自動套用生動表情（相容 edge-tts currentAudio）
+    setInterval(() => {
+      const audioPlaying = (typeof currentAudio !== 'undefined' && currentAudio && !currentAudio.paused && !currentAudio.ended);
+      const speakingNow = ((typeof isSpeaking !== 'undefined' && isSpeaking) || audioPlaying) && !(typeof isListening !== 'undefined' && isListening);
+      const bEl = document.getElementById('bubble');
+      const thinkingNow = bEl && /思考中/.test(bEl.textContent || '') && !speakingNow;
+      const sh = document.getElementById('shell');
+
+      if (speakingNow) {
+        screen.classList.remove('state-think');
+        if (!screen.classList.contains('state-speak')) screen.classList.add('state-speak');
+        if (sh && !sh.classList.contains('is-talking')) sh.classList.add('is-talking');
+      } else {
+        screen.classList.remove('state-speak');
+        if (sh) sh.classList.remove('is-talking');
+        if (thinkingNow) {
+          if (!screen.classList.contains('state-think')) screen.classList.add('state-think');
+        } else {
+          screen.classList.remove('state-think');
+        }
+      }
+    }, 120);
+
+    // 點擊小精靈臉部互動
+    const shellEl = document.getElementById('shell');
+    if (shellEl) {
+      shellEl.addEventListener('click', () => {
+        if (isListening) return;
+        const mood = Math.random() < 0.6 ? 'state-happy' : 'state-shy';
+        setFace(mood, 1600);
+      });
+    }
+
+    function setShell(bg, accent) {
+      document.documentElement.style.setProperty('--shell-bg', bg);
+      document.documentElement.style.setProperty('--accent', accent);
+    }
+
+    function rollPersona() {
+      state.personaIdx = (state.personaIdx + 1) % PERSONAS.length;
+      saveState(); updateUI();
+      lastSpokenText = `盲盒開啟！我是${PERSONAS[state.personaIdx].name}！`;
+      bubble.textContent = '🎲 ' + lastSpokenText;
+      speakText(lastSpokenText);
+    }
+
+    const startPress = () => {
+      isLongPress = false;
+      pressTimer = setTimeout(() => {
+        isLongPress = true;
+        state.affinity += 2; saveState(); updateUI();
+        setFace('state-shy', 2200);
+        lastSpokenText = '摸頭好舒服，親密度加 2！';
+        bubble.textContent = '💕 ' + lastSpokenText;
+        speakText(lastSpokenText);
+      }, 550);
+    };
+    const endPress = () => {
+      clearTimeout(pressTimer);
+      if (!isLongPress) {
+        const line = PERSONAS[state.personaIdx].lines[Math.floor(Math.random() * 3)];
+        lastSpokenText = line;
+        bubble.textContent = line;
+        speakText(line);
+      }
+    };
+    screen.addEventListener('pointerdown', startPress);
+    screen.addEventListener('pointerup', endPress);
+    screen.addEventListener('pointerleave', () => clearTimeout(pressTimer));
+
+    function setMode(m) {
+      currentMode = m;
+      document.getElementById('modeChat').classList.toggle('active', m === 'chat');
+      document.getElementById('modeTrans').classList.toggle('active', m === 'trans');
+      document.getElementById('transBar').style.display = m === 'trans' ? 'flex' : 'none';
+      lastSpokenText = m === 'trans' ? '已切換為即時翻譯模式' : '已切換為 AI 陪伴聊天模式';
+      bubble.textContent = (m === 'trans' ? '🌐 ' : '💬 ') + lastSpokenText;
+      speakText(lastSpokenText);
+    }
+
+    
+function extractMemory(text) {
+      const patterns = [/我喜歡(.+)/, /我住在(.+)/, /我是(.+)/, /我愛吃(.+)/];
+      for (const reg of patterns) {
+        if (text.match(reg) && !state.memories.includes(text)) {
+          state.memories.push(text); saveState(); return true;
+        }
+      }
+      return false;
+    }
+
+    async function sendMsg() {
+  if (window.__lastSendAt && (Date.now() - window.__lastSendAt) < 1200) {
+    return;
+  }
+  window.__lastSendAt = Date.now();
+
+  const input = document.getElementById("userInput");
+  const text = String(input ? input.value : "").trim();
+  if (input) {
+    input.value = "";
+    if (!window.__selectingDropdown && document.activeElement?.tagName !== "SELECT") input.focus();
+  }
+  if (!text) return;
+
+  const setBubble = (msg) => {
+    const el = document.getElementById("bubble") || document.querySelector(".bubble");
+    if (el) el.textContent = msg;
+    else if (typeof bubble !== "undefined" && bubble) bubble.textContent = msg;
+  };
+
+  setBubble("💭 思考中...");
+
+  let remembered = false;
+  try {
+    if (typeof extractMemory === "function") {
+      remembered = Boolean(extractMemory(text));
+    }
+  } catch (_) {}
+
+  const modeNow = (typeof currentMode !== "undefined") ? currentMode : "chat";
+  const langSel = document.getElementById("targetLang");
+  const langRaw = String(langSel ? langSel.value : "日文 (ja-JP)").trim();
+  const langLow = langRaw.toLowerCase();
+
+  let tl = "ja";
+  if (langLow.includes("zh-tw") || langRaw.includes("繁") || langRaw.includes("中文")) tl = "zh-TW";
+  else if (langLow.includes("en") || langRaw.includes("英")) tl = "en";
+  else if (langLow.includes("ja") || langRaw.includes("日")) tl = "ja";
+  else if (langLow.includes("ko") || langRaw.includes("韓")) tl = "ko";
+  else if (langLow.includes("zh-hk") || langRaw.includes("粵") || langRaw.includes("廣東")) tl = "zh-HK";
+
+  const pList = (typeof PERSONAS !== "undefined" && Array.isArray(PERSONAS)) ? PERSONAS : [];
+  const pIdx = (typeof state !== "undefined" && Number.isInteger(state.personaIdx)) ? state.personaIdx : 0;
+  const pObj = pList[pIdx] || pList[0] || { prompt: "你是友善、機智的隨身 AI 寵物。" };
+  const memStr = (typeof state !== "undefined" && Array.isArray(state.memories)) ? state.memories.join("； ") : "";
+
+  const sys = (modeNow === "trans")
+    ? `你是隨身即時翻譯機，請將使用者的內容直接翻譯成自然道地的${langRaw}，只輸出譯文。`
+    : `${pObj.prompt} 已知關於使用者的記憶：${memStr || "無"}。請用繁體中文口語回覆，像講電話一樣自然，控制在50字以內。`;
+
+  const translateGoogle = async (q, targetCode) => {
+    const u = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(targetCode)}&dt=t&q=${encodeURIComponent(q)}`;
+    const r = await fetch(u);
+    if (!r.ok) throw new Error("GT_" + r.status);
+    const d = await r.json();
+    if (Array.isArray(d?.[0])) {
+      return d[0].map(seg => Array.isArray(seg) ? (seg[0] || "") : "").join("").trim();
+    }
+    return "";
+  };
+
+  const translateWithGoogle = async (rawText, targetLang) => {
+    const tl = String(targetLang || "en-US").split("-")[0] || "en";
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(rawText)}`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error("GTRANS_" + r.status);
+    const data = await r.json();
+    const translated = Array.isArray(data?.[0])
+      ? data[0].map((seg) => (Array.isArray(seg) ? seg[0] : "")).join("")
+      : "";
+    return String(translated || "").trim();
+  };
+
+  const callGemini = async (promptText) => {
+    const key = String(
+      (typeof state !== "undefined" && state.apiKey) ||
+      localStorage.getItem("gemini_api_key") ||
+      localStorage.getItem("apiKey") ||
+      ""
+    ).trim();
+    if (!key) throw new Error("缺少 Gemini API Key");
+    const ctrl = new AbortController();
+    const tmr = setTimeout(() => ctrl.abort(), 25000);
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${encodeURIComponent(key)}`;
+      const r = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] }),
+        signal: ctrl.signal
+      });
+      if (!r.ok) throw new Error("GEMINI_" + r.status);
+      const j = await r.json();
+      return String(j?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+    } finally {
+      clearTimeout(tmr);
+    }
+  };
+
+  const finishReply = (outText) => {
+    const cleanOut = String(outText || "").trim() || text;
+    try {
+      if (typeof state !== "undefined") {
+        state.affinity = (Number(state.affinity) || 0) + 1;
+        if (typeof saveState === "function") saveState();
+      }
+      if (typeof updateUI === "function") updateUI();
+      if (typeof lastSpokenText !== "undefined") lastSpokenText = cleanOut;
+    } catch (_) {}
+
+    setBubble(cleanOut + (remembered ? " (已記住囉！)" : ""));
+
+    try {
+      const shouldSpeak = (typeof state === "undefined") ? true : Boolean(state.autoSpeak);
+      if (shouldSpeak && typeof speakText === "function") {
+        speakText(cleanOut, true);
+      } else if (typeof onSpeechFinished === "function") {
+        onSpeechFinished();
+      }
+    } catch (_) {
+      if (typeof onSpeechFinished === "function") onSpeechFinished();
+    }
+  };
+
+  try {
+    if (modeNow === "trans") {
+      let translated = "";
+      try {
+        translated = await translateGoogle(text, tl);
+      } catch (_) {
+        translated = "";
+      }
+      if (!translated) {
+        try {
+          translated = await callGemini(sys + "\n\n使用者說：" + text);
+        } catch (_) {
+          translated = text;
+        }
+      }
+      finishReply(translated || text);
+      return;
+    }
+
+    const reply = await callGemini(sys + "\n\n使用者說：" + text);
+    if (reply) {
+      finishReply(reply);
+    } else {
+      setBubble("⚠️ 目前沒有產生回覆內容");
+      if (typeof onSpeechFinished === "function") onSpeechFinished();
+    }
+  } catch (err) {
+    const __fallbackReplies = [
+      "喵～剛剛網路稍微卡了一下，你再跟我說一次好嗎？",
+      "目前 Gemini 請求頻率或額度已達上限（429），稍等一下再試試，或換一組 API Key 喔！",
+      "連線稍微卡了一下，等等再陪你好好聊聊～"
+    ];
+    if (modeNow !== "trans") {
+      const __fb = __fallbackReplies[Math.floor(Math.random() * __fallbackReplies.length)];
+      finishReply(__fb);
+      return;
+    }
+    setBubble("⚠️ 連線發生異常：" + (err && err.message ? err.message : "請稍後再試"));
+    if (typeof onSpeechFinished === "function") onSpeechFinished();
+  }
+}
+
+
+
+function openSettings() {
+  const dlg = document.getElementById("setDialog");
+  const keyInput = document.getElementById("apiKeyInput");
+
+  if (dlg) {
+    dlg.style.removeProperty("display");
+    dlg.style.setProperty("visibility", "visible", "important");
+    dlg.style.setProperty("opacity", "1", "important");
+    dlg.style.setProperty("pointer-events", "auto", "important");
+    dlg.style.setProperty("max-width", "420px", "important");
+    dlg.style.setProperty("width", "90vw", "important");
+    dlg.style.setProperty("margin", "auto", "important");
+    try {
+      if (!dlg.open) dlg.showModal();
+    } catch (_) {
+      dlg.setAttribute("open", "");
+    }
+  }
+
+  if (keyInput) {
+    keyInput.disabled = false;
+    keyInput.readOnly = false;
+    keyInput.style.setProperty("pointer-events", "auto", "important");
+    keyInput.style.setProperty("user-select", "text", "important");
+    try {
+      const saved =
+        (typeof state !== "undefined" && state.apiKey) ||
+        localStorage.getItem("gemini_api_key") ||
+        localStorage.getItem("apiKey") ||
+        "";
+      if (saved && !keyInput.value) keyInput.value = saved;
+    } catch (_) {}
+    setTimeout(() => {
+      try {
+        keyInput.focus();
+      } catch (_) {}
+    }, 60);
+  }
+}
+
+window.openSettings = openSettings;
+
+function saveSettings() {
+  const dlg = document.getElementById("setDialog");
+  const keyInput = document.getElementById("apiKeyInput");
+  const val = keyInput ? String(keyInput.value || "").trim() : "";
+
+  if (typeof state !== "undefined") {
+    state.apiKey = val;
+    if (typeof saveState === "function") {
+      try { saveState(); } catch (_) {}
+    }
+  }
+  try {
+    localStorage.setItem("gemini_api_key", val);
+    localStorage.setItem("apiKey", val);
+  } catch (_) {}
+
+  if (dlg) {
+    try {
+      dlg.close();
+    } catch (_) {
+      dlg.removeAttribute("open");
+    }
+  }
+}
+
+window.saveSettings = saveSettings;
+
+
+
+(function() {
+  if (window.__voiceRelayInstalled) return;
+  window.__voiceRelayInstalled = true;
+
+  const origStartListening = typeof startListening === "function" ? startListening : null;
+  if (origStartListening) {
+    window.startListening = function(isAutoResume = false) {
+      if (typeof isSpeaking !== "undefined" && isSpeaking) {
+        if (typeof callSessionActive !== "undefined" && callSessionActive && typeof scheduleNextListen === "function") {
+          scheduleNextListen(600);
+        }
+        return;
+      }
+      return origStartListening(isAutoResume);
+    };
+    startListening = window.startListening;
+  }
+
+  // 每隔 500ms 檢查：若連續通話已啟用，且不在朗讀也不在聽寫，且不在思考中，自動接力下一輪
+  setInterval(() => {
+    try {
+      const callToggle = document.getElementById("callModeBtn") || document.querySelector("[onclick*='toggleCall']");
+      const callEnabled =
+        (typeof callSessionActive !== "undefined" && callSessionActive) ||
+        (typeof state !== "undefined" && (state.continuousCall || state.callMode)) ||
+        (callToggle && /開|on|active/i.test(callToggle.textContent || "") && !/關|off/i.test(callToggle.textContent || ""));
+
+      const speaking = (typeof isSpeaking !== "undefined" && isSpeaking) ||
+        (typeof currentAudio !== "undefined" && currentAudio && !currentAudio.paused && !currentAudio.ended);
+      const listening = (typeof isListening !== "undefined" && isListening);
+      const bubbleTxt = (document.getElementById("bubble") && document.getElementById("bubble").textContent) || "";
+      const thinking = bubbleTxt.includes("思考中");
+
+      if (callEnabled && !speaking && !listening && !thinking && typeof startListening === "function") {
+        startListening(true);
+      }
+    } catch (_) {}
+  }, 500);
+})();
+
+
+
+(function() {
+  if (window.__callLoopGuardInstalled) return;
+  window.__callLoopGuardInstalled = true;
+
+  const origStart = typeof startListening === "function" ? startListening : null;
+  if (origStart) {
+    window.startListening = function(isAutoResume = false) {
+      try {
+        if (typeof state !== "undefined" && state.callLoop) {
+          callSessionActive = true;
+        }
+        if (typeof isSpeaking !== "undefined" && isSpeaking) {
+          if (typeof scheduleNextListen === "function") scheduleNextListen(600);
+          return;
+        }
+        const bEl = document.getElementById("bubble");
+        if (bEl && /思考中/.test(bEl.textContent || "")) {
+          if (typeof scheduleNextListen === "function") scheduleNextListen(600);
+          return;
+        }
+      } catch (_) {}
+      return origStart(isAutoResume);
+    };
+    startListening = window.startListening;
+  }
+
+  setInterval(() => {
+    try {
+      if (typeof state === "undefined" || !state.callLoop) return;
+      if (typeof callSessionActive !== "undefined" && !callSessionActive) return;
+      if (typeof isListening !== "undefined" && isListening) return;
+      if (typeof isSpeaking !== "undefined" && isSpeaking) return;
+      if (typeof currentAudio !== "undefined" && currentAudio && !currentAudio.paused && !currentAudio.ended) return;
+      const bEl = document.getElementById("bubble");
+      if (bEl && /思考中/.test(bEl.textContent || "")) return;
+      if (typeof startListening === "function") startListening(true);
+    } catch (_) {}
+  }, 550);
+})();
+
+
+
+(function() {
+  if (window.__micDisabledInstalled) return;
+  window.__micDisabledInstalled = true;
+
+  try {
+    if (typeof state !== "undefined") state.callLoop = false;
+    if (typeof callSessionActive !== "undefined") callSessionActive = false;
+    if (typeof isListening !== "undefined") isListening = false;
+    if (typeof recognition !== "undefined" && recognition) {
+      try { recognition.abort(); } catch (_) {}
+      try { recognition.stop(); } catch (_) {}
+    }
+  } catch (_) {}
+
+  const micBtn = document.getElementById("micBtn") || document.querySelector("[onclick*='toggleMic']");
+  if (micBtn) {
+    micBtn.classList.remove("listening");
+    micBtn.style.opacity = "0.45";
+    micBtn.title = "已停用網頁麥克風，請使用輸入框語音輸入（Fn / 鍵盤麥克風）";
+  }
+
+  // 停用網頁端 SpeechRecognition 自動啟動與重連，改由輸入框語音輸入
+  window.startListening = function() {
+    try {
+      if (typeof isListening !== "undefined") isListening = false;
+      if (typeof callSessionActive !== "undefined") callSessionActive = false;
+      if (typeof state !== "undefined") state.callLoop = false;
+      const mic = document.getElementById("micBtn") || document.querySelector("[onclick*='toggleMic']");
+      if (mic) mic.classList.remove("listening");
+      const inputEl = document.getElementById("userInput") || document.querySelector("input[type='text'], textarea");
+      if (inputEl && !window.__selectingDropdown && document.activeElement?.tagName !== "SELECT") inputEl.focus();
+      const bEl = document.getElementById("bubble");
+      if (bEl && /通話中|聆聽中/.test(bEl.textContent || "")) {
+        bEl.textContent = "已改用輸入框語音輸入，請直接對輸入框語音輸入後送出。";
+      }
+    } catch (_) {}
+  };
+  startListening = window.startListening;
+
+  window.toggleMic = function() {
+    window.startListening();
+  };
+  toggleMic = window.toggleMic;
+
+  // 輸入框有文字（例如 Fn 聽寫或手機鍵盤語音輸入完成）且未在思考／朗讀時，自動送出
+//   let lastSendAt = 0;
+//   setInterval(() => {
+//     try {
+//       const inputEl = document.getElementById("userInput") || document.querySelector("input[type='text'], textarea");
+//       if (!inputEl) return;
+//       const val = String(inputEl.value || "").trim();
+//       const bEl = document.getElementById("bubble");
+//       const thinking = bEl && /思考中/.test(bEl.textContent || "");
+//       const speaking = (typeof isSpeaking !== "undefined" && isSpeaking) ||
+//         (typeof currentAudio !== "undefined" && currentAudio && !currentAudio.paused && !currentAudio.ended);
+//       const now = Date.now();
+//       if (val && !thinking && !speaking && (now - lastSendAt > 1500)) {
+//         lastSendAt = now;
+//         if (typeof window.__lastSendAt !== "undefined") window.__lastSendAt = 0;
+//         if (typeof sendMsg === "function") {
+//           sendMsg();
+//         } else {
+          // const sendBtn = document.getElementById("sendBtn") ||
+            // Array.from(document.querySelectorAll("button")).find((b) => /送出/.test(b.textContent || ""));
+          // if (sendBtn) sendBtn.click();
+        // }
+      // }
+    // } catch (_) {}
+  // }, 500);
+})();
+
+</script>
+
+<script src="three.min.js"></script>
+<script>
+(function initPet3D() {
+  const wrap = document.getElementById('pet3d-wrap');
+  const canvas = document.getElementById('pet3d-canvas');
+  const screenEl = document.getElementById('screen');
+  if (!wrap || !canvas || typeof THREE === 'undefined') return;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+  camera.position.set(0, 0.08, 4.4);
+
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(260, 260, false);
+
+  // 燈光
+  scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+  keyLight.position.set(3, 5, 4);
+  scene.add(keyLight);
+  const rimLight = new THREE.PointLight(0x38bdf8, 1.4, 10);
+  rimLight.position.set(-2.5, 1.5, -2.5);
+  scene.add(rimLight);
+
+  // 純淨圓潤膠囊機身（無光環、無耳朵）
+  const petGroup = new THREE.Group();
+  scene.add(petGroup);
+
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.22, metalness: 0.15 });
+  const bodyMesh = new THREE.Mesh(new THREE.SphereGeometry(1.08, 48, 48), bodyMat);
+  bodyMesh.scale.set(1.06, 0.96, 0.95);
+  petGroup.add(bodyMesh);
+
+  // 正面黑亮弧面面罩
+  const visorMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.1, metalness: 0.55 });
+  const visorMesh = new THREE.Mesh(new THREE.SphereGeometry(0.98, 48, 48), visorMat);
+  visorMesh.scale.set(0.92, 0.72, 0.55);
+  visorMesh.position.set(0, 0.02, 0.53);
+  petGroup.add(visorMesh);
+
+  // 動態發光表情貼圖
+  const faceCanvas = document.createElement('canvas');
+  faceCanvas.width = 512;
+  faceCanvas.height = 384;
+  const fctx = faceCanvas.getContext('2d');
+  const faceTex = new THREE.CanvasTexture(faceCanvas);
+  const faceMat = new THREE.MeshBasicMaterial({ map: faceTex, transparent: true });
+  const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.04), faceMat);
+  facePlane.position.set(0, 0.02, 1.08);
+  petGroup.add(facePlane);
+
+  // 監聽配色切換
+  let currentAccent = '#38bdf8';
+  function syncColors() {
+    const cssAccent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+    if (cssAccent && cssAccent !== currentAccent) {
+      currentAccent = cssAccent;
+      rimLight.color.set(cssAccent);
+    }
+    const bg = getComputedStyle(document.documentElement).getPropertyValue('--shell-bg').trim();
+    if (bg.includes('#09090b') || bg.includes('#18181b')) bodyMat.color.setHex(0x27272a);
+    else if (bg.includes('#94a3b8') || bg.includes('#cbd5e1')) bodyMat.color.setHex(0xcbd5e1);
+    else bodyMat.color.setHex(0xf8fafc);
+  }
+
+  // 3D 專屬動態表情排程（確保待機與互動都有豐富變化）
+  let localMood = 'normal';
+  let localMoodUntil = 0;
+  let isBlinking = false;
+  let lookX = 0, lookY = 0, targetLookX = 0, targetLookY = 0;
+
+  function setLocalMood(mood, ms = 1800) {
+    localMood = mood;
+    localMoodUntil = performance.now() + ms;
+  }
+
+  // 自然隨機眨眼（偶爾連眨兩下）
+  (function loopBlink() {
+    setTimeout(() => {
+      isBlinking = true;
+      setTimeout(() => {
+        isBlinking = false;
+        if (Math.random() < 0.25) {
+          setTimeout(() => {
+            isBlinking = true;
+            setTimeout(() => { isBlinking = false; }, 110);
+          }, 160);
+        }
+      }, 130);
+      loopBlink();
+    }, 2200 + Math.random() * 2600);
+  })();
+
+  // 待機隨機微表情與眼神張望
+  (function loopIdleExpression() {
+    setTimeout(() => {
+      const now = performance.now();
+      if (now > localMoodUntil) {
+        const r = Math.random();
+        if (r < 0.22) setLocalMood('happy', 2000);
+        else if (r < 0.40) setLocalMood('wink', 1600);
+        else if (r < 0.56) setLocalMood('curious', 2200);
+        else {
+          const dirs = [[0,0], [-22,-6], [22,-6], [-16,10], [16,10], [0,-14]];
+          const [tx, ty] = dirs[Math.floor(Math.random() * dirs.length)];
+          targetLookX = tx;
+          targetLookY = ty;
+        }
+      }
+      loopIdleExpression();
+    }, 3200 + Math.random() * 2800);
+  })();
+
+  // 繪製愛心輔助函式
+  function drawHeart(ctx, x, y, size) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    ctx.moveTo(0, size * 0.35);
+    ctx.bezierCurveTo(-size, -size * 0.4, -size * 0.5, -size * 1.1, 0, -size * 0.35);
+    ctx.bezierCurveTo(size * 0.5, -size * 1.1, size, -size * 0.4, 0, size * 0.35);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 繪製面罩上的發光表情
+  function drawFace(t, now) {
+    fctx.clearRect(0, 0, 512, 384);
+    const cls = screenEl ? screenEl.className : '';
+    const isSpeak = cls.includes('state-speak');
+    const isListen = cls.includes('state-listen');
+    const isThink = cls.includes('state-think');
+    const isDizzy = cls.includes('state-dizzy') || (now < localMoodUntil && localMood === 'dizzy');
+
+    let mood = 'normal';
+    if (isDizzy) mood = 'dizzy';
+    else if (isListen) mood = 'listen';
+    else if (isSpeak) mood = 'speak';
+    else if (isThink) mood = 'think';
+    else if (cls.includes('state-happy')) mood = 'happy';
+    else if (cls.includes('state-shy')) mood = 'shy';
+    else if (now < localMoodUntil) mood = localMood;
+
+    // 眼神平滑移動
+    const destX = mood === 'think' ? 22 : (mood === 'speak' ? Math.sin(t * 2.5) * 8 : targetLookX);
+    const destY = mood === 'think' ? -18 : (mood === 'speak' ? -4 : targetLookY);
+    lookX += (destX - lookX) * 0.12;
+    lookY += (destY - lookY) * 0.12;
+
+    const color = mood === 'listen' ? '#22c55e' : (mood === 'dizzy' ? '#facc15' : (mood === 'love' ? '#f472b6' : currentAccent));
+
+    fctx.save();
+    fctx.shadowColor = color;
+    fctx.shadowBlur = 22;
+    fctx.fillStyle = color;
+    fctx.strokeStyle = color;
+    fctx.lineCap = 'round';
+
+    const drawEye = (cx, cy, isRight) => {
+      fctx.save();
+      fctx.translate(cx + lookX, cy + lookY);
+
+      if (isBlinking && mood !== 'dizzy' && mood !== 'happy' && mood !== 'love') {
+        fctx.lineWidth = 10;
+        fctx.beginPath(); fctx.moveTo(-28, 0); fctx.lineTo(28, 0); fctx.stroke();
+      } else if (mood === 'happy') {
+        fctx.lineWidth = 13;
+        fctx.beginPath(); fctx.arc(0, 14, 28, Math.PI * 1.15, Math.PI * 1.85); fctx.stroke();
+      } else if (mood === 'wink' && isRight) {
+        fctx.lineWidth = 12;
+        fctx.beginPath(); fctx.moveTo(-26, -8); fctx.lineTo(18, 2); fctx.lineTo(-26, 14); fctx.stroke();
+      } else if (mood === 'love') {
+        drawHeart(fctx, 0, 8, 30);
+      } else if (mood === 'dizzy') {
+        fctx.lineWidth = 11;
+        fctx.rotate(t * 7 * (isRight ? -1 : 1));
+        fctx.beginPath(); fctx.moveTo(-24, -24); fctx.lineTo(24, 24); fctx.moveTo(24, -24); fctx.lineTo(-24, 24); fctx.stroke();
+      } else {
+        let rx = 27, ry = 48;
+        if (mood === 'shy') ry = 26;
+        else if (mood === 'think') ry = 34;
+        else if (mood === 'surprised') { rx = 31; ry = 54; }
+        else if (mood === 'curious') { rx = isRight ? 32 : 22; ry = isRight ? 54 : 36; }
+        else if (mood === 'speak') { ry = 44 + Math.sin(t * 10) * 5; }
+
+        fctx.beginPath();
+        fctx.ellipse(0, 0, rx, ry, mood === 'shy' ? (isRight ? -0.2 : 0.2) : 0, 0, Math.PI * 2);
+        fctx.fill();
+        fctx.fillStyle = '#ffffff';
+        fctx.shadowBlur = 0;
+        fctx.beginPath(); fctx.arc(-8, -ry * 0.35, 8.5, 0, Math.PI * 2); fctx.fill();
+      }
+      fctx.restore();
+    };
+
+    drawEye(172, 165, false);
+    drawEye(340, 165, true);
+
+    // 腮紅（開心、害羞、愛心、眨眼）
+    if (mood === 'shy' || mood === 'happy' || mood === 'love' || mood === 'wink') {
+      fctx.fillStyle = 'rgba(244, 114, 182, 0.58)';
+      fctx.shadowColor = '#f472b6';
+      fctx.shadowBlur = 18;
+      fctx.beginPath(); fctx.ellipse(118, 218, 24, 12, 0, 0, Math.PI * 2); fctx.fill();
+      fctx.beginPath(); fctx.ellipse(394, 218, 24, 12, 0, 0, Math.PI * 2); fctx.fill();
+    }
+
+    // 嘴巴
+    fctx.save();
+    fctx.translate(256 + lookX * 0.35, 250 + lookY * 0.25);
+    fctx.fillStyle = color;
+    fctx.strokeStyle = color;
+    fctx.shadowColor = color;
+    fctx.shadowBlur = 18;
+    if (mood === 'speak') {
+      const openH = 10 + Math.abs(Math.sin(t * 15)) * 26;
+      const openW = 22 + Math.abs(Math.cos(t * 11)) * 12;
+      fctx.beginPath(); fctx.ellipse(0, 0, openW, openH, 0, 0, Math.PI * 2); fctx.fill();
+    } else if (mood === 'listen' || mood === 'surprised') {
+      fctx.lineWidth = 8;
+      fctx.beginPath(); fctx.arc(0, 2, mood === 'surprised' ? 20 : 16, 0, Math.PI * 2); fctx.stroke();
+    } else if (mood === 'happy' || mood === 'love') {
+      fctx.beginPath(); fctx.arc(0, -8, 28, 0, Math.PI); fctx.fill();
+    } else if (mood === 'shy') {
+      fctx.strokeStyle = '#f472b6'; fctx.lineWidth = 7;
+      fctx.beginPath(); fctx.ellipse(0, 0, 14, 9, 0, 0, Math.PI * 2); fctx.stroke();
+    } else if (mood === 'think' || mood === 'curious') {
+      fctx.lineWidth = 8;
+      fctx.beginPath(); fctx.moveTo(-14, 2); fctx.lineTo(14, -2); fctx.stroke();
+    } else if (mood === 'wink') {
+      fctx.lineWidth = 8;
+      fctx.beginPath(); fctx.arc(0, -10, 26, 0.15 * Math.PI, 0.85 * Math.PI); fctx.stroke();
+    } else {
+      fctx.lineWidth = 8;
+      fctx.beginPath(); fctx.arc(0, -10, 24, 0.2 * Math.PI, 0.8 * Math.PI); fctx.stroke();
+    }
+    fctx.restore();
+    fctx.restore();
+    faceTex.needsUpdate = true;
+  }
+
+  // 滑鼠／手機觸控旋轉與點擊輪換表情
+  const tapMoods = ['happy', 'shy', 'wink', 'love', 'surprised'];
+  let tapIdx = 0;
+  let isDragging = false, lastX = 0, lastY = 0, dragDist = 0;
+  let targetRotY = 0, targetRotX = 0, velY = 0, velX = 0;
+  let lastInteract = 0, bounceVel = 0, bounceY = 0;
+
+  function onDown(x, y) {
+    isDragging = true; lastX = x; lastY = y; dragDist = 0;
+    wrap.style.cursor = 'grabbing';
+    lastInteract = performance.now();
+  }
+  function onMove(x, y) {
+    if (!isDragging) return;
+    const dx = x - lastX, dy = y - lastY;
+    lastX = x; lastY = y;
+    dragDist += Math.hypot(dx, dy);
+    velY = dx * 0.012;
+    velX = dy * 0.01;
+    targetRotY += velY;
+    targetRotX = Math.max(-0.55, Math.min(0.55, targetRotX + velX));
+    lastInteract = performance.now();
+
+    if (Math.abs(dx) > 36) {
+      setLocalMood('dizzy', 2200);
+      if (typeof setFace === 'function') setFace('state-dizzy', 2200);
+    }
+  }
+  function onUp() {
+    if (!isDragging) return;
+    isDragging = false;
+    wrap.style.cursor = 'grab';
+    lastInteract = performance.now();
+    if (dragDist < 10) {
+      bounceVel = 0.15;
+      const nextMood = tapMoods[tapIdx % tapMoods.length];
+      tapIdx++;
+      setLocalMood(nextMood, 2000);
+    }
+  }
+
+  wrap.addEventListener('pointerdown', e => { wrap.setPointerCapture(e.pointerId); onDown(e.clientX, e.clientY); });
+  wrap.addEventListener('pointermove', e => onMove(e.clientX, e.clientY));
+  wrap.addEventListener('pointerup', onUp);
+  wrap.addEventListener('pointercancel', onUp);
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const t = now * 0.001;
+    syncColors();
+    drawFace(t, now);
+
+    const cls = screenEl ? screenEl.className : '';
+    const isSpeak = cls.includes('state-speak');
+    const isThink = cls.includes('state-think');
+
+    if (!isDragging) {
+      targetRotY += velY;
+      targetRotX = Math.max(-0.55, Math.min(0.55, targetRotX + velX));
+      velY *= 0.92;
+      velX *= 0.92;
+      if (now - lastInteract > 2000) {
+        targetRotY += (0 - targetRotY) * 0.05;
+        targetRotX += (0 - targetRotX) * 0.05;
+      }
+    }
+
+    bounceY += bounceVel;
+    bounceVel -= bounceY * 0.18;
+    bounceVel *= 0.82;
+
+    const floatY = Math.sin(t * 2.2) * 0.08 + (isSpeak ? Math.abs(Math.sin(t * 9)) * 0.07 : 0);
+    const tiltZ = isThink || (now < localMoodUntil && localMood === 'curious')
+      ? 0.14
+      : (isSpeak ? Math.sin(t * 6) * 0.07 : Math.sin(t * 1.1) * 0.03);
+
+    petGroup.position.y = floatY + bounceY;
+    petGroup.rotation.y += (targetRotY - petGroup.rotation.y) * 0.18;
+    petGroup.rotation.x += (targetRotX - petGroup.rotation.x) * 0.18;
+    petGroup.rotation.z += (tiltZ - petGroup.rotation.z) * 0.12;
+
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>

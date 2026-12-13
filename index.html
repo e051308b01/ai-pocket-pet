@@ -71,6 +71,44 @@
     .state-blink .eye { height: 4px; border-radius: 4px; }
     .state-listen .eye { box-shadow: 0 0 26px #22c55e; background: #22c55e; }
     .state-listen .mouth { width: 22px; height: 22px; border: 3px solid #22c55e; border-radius: 50%; }
+    .shell { animation: petBreath 3.6s ease-in-out infinite; cursor: pointer; }
+    .eyes { transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); transform: translate(var(--lx, 0px), var(--ly, 0px)); }
+    @keyframes petBreath {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    @keyframes talkMouth {
+      0%, 100% { height: 10px; width: 28px; border-radius: 0 0 20px 20px; background: transparent; }
+      45% { height: 22px; width: 24px; border-radius: 8px 8px 22px 22px; background: var(--accent); }
+      75% { height: 14px; width: 30px; border-radius: 4px 4px 20px 20px; background: var(--accent); }
+    }
+    @keyframes petPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.06) translateY(-4px); }
+      100% { transform: scale(1); }
+    }
+    @keyframes talkMouthBig {
+      0%, 100% { height: 8px; width: 26px; border-radius: 0 0 18px 18px; background: transparent; transform: scaleY(1); }
+      35% { height: 26px; width: 24px; border-radius: 10px 10px 24px 24px; background: var(--accent); box-shadow: 0 0 14px var(--accent); transform: scaleY(1.1); }
+      70% { height: 16px; width: 34px; border-radius: 6px 6px 22px 22px; background: var(--accent); transform: scaleY(0.95); }
+    }
+    @keyframes talkEyePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08, 0.92) translateY(-2px); box-shadow: 0 0 26px var(--accent); }
+    }
+    @keyframes shellTalk {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      25% { transform: translateY(-6px) rotate(-1.5deg); }
+      75% { transform: translateY(-4px) rotate(1.5deg); }
+    }
+    .state-speak .mouth { animation: talkMouthBig 0.32s ease-in-out infinite; border-bottom: 4px solid var(--accent); }
+    .state-speak .eye { animation: talkEyePulse 0.48s ease-in-out infinite; }
+    .shell.is-talking { animation: shellTalk 0.65s ease-in-out infinite !important; }
+    .state-think .eyes { transform: translate(6px, -6px) !important; }
+    .state-think .eye { height: 24px; opacity: 0.85; }
+    .state-think .mouth { width: 16px; height: 6px; border-radius: 6px; }
+    .state-happy { animation: petPop 0.45s ease; }
+    .state-shy { box-shadow: inset 0 0 28px rgba(244, 114, 182, 0.35); }
 
     .bubble-wrap {
       max-width: 420px; width: 100%; display: flex; align-items: center; gap: 8px;
@@ -138,7 +176,10 @@
   </header>
 
   <div style="display:flex; flex-direction:column; align-items:center;">
-    <div class="shell" id="shell">
+    <div id="pet3d-wrap" style="width:260px;height:260px;position:relative;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;">
+        <canvas id="pet3d-canvas" style="width:100%;height:100%;display:block;"></canvas>
+      </div>
+      <div class="shell" id="shell" style="display:none;">
       <div class="screen" id="screen">
         <div class="eyes">
           <div class="eye"></div>
@@ -643,9 +684,69 @@ async function speakText(txt, force = false) {
         if (!isListening && !isSpeaking) screen.className = 'screen';
       }, ms);
     }
+    // 隨機自然眨眼（偶爾連眨兩下）
+    (function scheduleBlink() {
+      const wait = 2200 + Math.random() * 3000;
+      setTimeout(() => {
+        if (screen.className === 'screen') {
+          setFace('state-blink', 140);
+          if (Math.random() < 0.25) {
+            setTimeout(() => { if (screen.className === 'screen') setFace('state-blink', 130); }, 240);
+          }
+        }
+        scheduleBlink();
+      }, wait);
+    })();
+
+    // 待機眼神自然張望
+    (function scheduleGlance() {
+      const wait = 2400 + Math.random() * 2800;
+      setTimeout(() => {
+        if (screen.className === 'screen' && !isListening && !isSpeaking) {
+          const dirs = [[0,0], [-7,-2], [7,-2], [-5,3], [5,3], [0,-4]];
+          const [lx, ly] = dirs[Math.floor(Math.random() * dirs.length)];
+          screen.style.setProperty('--lx', lx + 'px');
+          screen.style.setProperty('--ly', ly + 'px');
+        } else {
+          screen.style.setProperty('--lx', '0px');
+          screen.style.setProperty('--ly', '0px');
+        }
+        scheduleGlance();
+      }, wait);
+    })();
+
+    // 說話與思考時自動套用生動表情（相容 edge-tts currentAudio）
     setInterval(() => {
-      if (screen.className === 'screen') setFace('state-blink', 160);
-    }, 3600);
+      const audioPlaying = (typeof currentAudio !== 'undefined' && currentAudio && !currentAudio.paused && !currentAudio.ended);
+      const speakingNow = ((typeof isSpeaking !== 'undefined' && isSpeaking) || audioPlaying) && !(typeof isListening !== 'undefined' && isListening);
+      const bEl = document.getElementById('bubble');
+      const thinkingNow = bEl && /思考中/.test(bEl.textContent || '') && !speakingNow;
+      const sh = document.getElementById('shell');
+
+      if (speakingNow) {
+        screen.classList.remove('state-think');
+        if (!screen.classList.contains('state-speak')) screen.classList.add('state-speak');
+        if (sh && !sh.classList.contains('is-talking')) sh.classList.add('is-talking');
+      } else {
+        screen.classList.remove('state-speak');
+        if (sh) sh.classList.remove('is-talking');
+        if (thinkingNow) {
+          if (!screen.classList.contains('state-think')) screen.classList.add('state-think');
+        } else {
+          screen.classList.remove('state-think');
+        }
+      }
+    }, 120);
+
+    // 點擊小精靈臉部互動
+    const shellEl = document.getElementById('shell');
+    if (shellEl) {
+      shellEl.addEventListener('click', () => {
+        if (isListening) return;
+        const mood = Math.random() < 0.6 ? 'state-happy' : 'state-shy';
+        setFace(mood, 1600);
+      });
+    }
 
     function setShell(bg, accent) {
       document.documentElement.style.setProperty('--shell-bg', bg);
@@ -1099,6 +1200,335 @@ window.saveSettings = saveSettings;
   // }, 500);
 })();
 
+</script>
+
+<script src="three.min.js"></script>
+<script>
+(function initPet3D() {
+  const wrap = document.getElementById('pet3d-wrap');
+  const canvas = document.getElementById('pet3d-canvas');
+  const screenEl = document.getElementById('screen');
+  if (!wrap || !canvas || typeof THREE === 'undefined') return;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+  camera.position.set(0, 0.08, 4.4);
+
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(260, 260, false);
+
+  // 燈光
+  scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+  keyLight.position.set(3, 5, 4);
+  scene.add(keyLight);
+  const rimLight = new THREE.PointLight(0x38bdf8, 1.4, 10);
+  rimLight.position.set(-2.5, 1.5, -2.5);
+  scene.add(rimLight);
+
+  // 純淨圓潤膠囊機身（無光環、無耳朵）
+  const petGroup = new THREE.Group();
+  scene.add(petGroup);
+
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.22, metalness: 0.15 });
+  const bodyMesh = new THREE.Mesh(new THREE.SphereGeometry(1.08, 48, 48), bodyMat);
+  bodyMesh.scale.set(1.06, 0.96, 0.95);
+  petGroup.add(bodyMesh);
+
+  // 正面黑亮弧面面罩
+  const visorMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.1, metalness: 0.55 });
+  const visorMesh = new THREE.Mesh(new THREE.SphereGeometry(0.98, 48, 48), visorMat);
+  visorMesh.scale.set(0.92, 0.72, 0.55);
+  visorMesh.position.set(0, 0.02, 0.53);
+  petGroup.add(visorMesh);
+
+  // 動態發光表情貼圖
+  const faceCanvas = document.createElement('canvas');
+  faceCanvas.width = 512;
+  faceCanvas.height = 384;
+  const fctx = faceCanvas.getContext('2d');
+  const faceTex = new THREE.CanvasTexture(faceCanvas);
+  const faceMat = new THREE.MeshBasicMaterial({ map: faceTex, transparent: true });
+  const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.04), faceMat);
+  facePlane.position.set(0, 0.02, 1.08);
+  petGroup.add(facePlane);
+
+  // 監聽配色切換
+  let currentAccent = '#38bdf8';
+  function syncColors() {
+    const cssAccent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+    if (cssAccent && cssAccent !== currentAccent) {
+      currentAccent = cssAccent;
+      rimLight.color.set(cssAccent);
+    }
+    const bg = getComputedStyle(document.documentElement).getPropertyValue('--shell-bg').trim();
+    if (bg.includes('#09090b') || bg.includes('#18181b')) bodyMat.color.setHex(0x27272a);
+    else if (bg.includes('#94a3b8') || bg.includes('#cbd5e1')) bodyMat.color.setHex(0xcbd5e1);
+    else bodyMat.color.setHex(0xf8fafc);
+  }
+
+  // 3D 專屬動態表情排程（確保待機與互動都有豐富變化）
+  let localMood = 'normal';
+  let localMoodUntil = 0;
+  let isBlinking = false;
+  let lookX = 0, lookY = 0, targetLookX = 0, targetLookY = 0;
+
+  function setLocalMood(mood, ms = 1800) {
+    localMood = mood;
+    localMoodUntil = performance.now() + ms;
+  }
+
+  // 自然隨機眨眼（偶爾連眨兩下）
+  (function loopBlink() {
+    setTimeout(() => {
+      isBlinking = true;
+      setTimeout(() => {
+        isBlinking = false;
+        if (Math.random() < 0.25) {
+          setTimeout(() => {
+            isBlinking = true;
+            setTimeout(() => { isBlinking = false; }, 110);
+          }, 160);
+        }
+      }, 130);
+      loopBlink();
+    }, 2200 + Math.random() * 2600);
+  })();
+
+  // 待機隨機微表情與眼神張望
+  (function loopIdleExpression() {
+    setTimeout(() => {
+      const now = performance.now();
+      if (now > localMoodUntil) {
+        const r = Math.random();
+        if (r < 0.22) setLocalMood('happy', 2000);
+        else if (r < 0.40) setLocalMood('wink', 1600);
+        else if (r < 0.56) setLocalMood('curious', 2200);
+        else {
+          const dirs = [[0,0], [-22,-6], [22,-6], [-16,10], [16,10], [0,-14]];
+          const [tx, ty] = dirs[Math.floor(Math.random() * dirs.length)];
+          targetLookX = tx;
+          targetLookY = ty;
+        }
+      }
+      loopIdleExpression();
+    }, 3200 + Math.random() * 2800);
+  })();
+
+  // 繪製愛心輔助函式
+  function drawHeart(ctx, x, y, size) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    ctx.moveTo(0, size * 0.35);
+    ctx.bezierCurveTo(-size, -size * 0.4, -size * 0.5, -size * 1.1, 0, -size * 0.35);
+    ctx.bezierCurveTo(size * 0.5, -size * 1.1, size, -size * 0.4, 0, size * 0.35);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 繪製面罩上的發光表情
+  function drawFace(t, now) {
+    fctx.clearRect(0, 0, 512, 384);
+    const cls = screenEl ? screenEl.className : '';
+    const isSpeak = cls.includes('state-speak');
+    const isListen = cls.includes('state-listen');
+    const isThink = cls.includes('state-think');
+    const isDizzy = cls.includes('state-dizzy') || (now < localMoodUntil && localMood === 'dizzy');
+
+    let mood = 'normal';
+    if (isDizzy) mood = 'dizzy';
+    else if (isListen) mood = 'listen';
+    else if (isSpeak) mood = 'speak';
+    else if (isThink) mood = 'think';
+    else if (cls.includes('state-happy')) mood = 'happy';
+    else if (cls.includes('state-shy')) mood = 'shy';
+    else if (now < localMoodUntil) mood = localMood;
+
+    // 眼神平滑移動
+    const destX = mood === 'think' ? 22 : (mood === 'speak' ? Math.sin(t * 2.5) * 8 : targetLookX);
+    const destY = mood === 'think' ? -18 : (mood === 'speak' ? -4 : targetLookY);
+    lookX += (destX - lookX) * 0.12;
+    lookY += (destY - lookY) * 0.12;
+
+    const color = mood === 'listen' ? '#22c55e' : (mood === 'dizzy' ? '#facc15' : (mood === 'love' ? '#f472b6' : currentAccent));
+
+    fctx.save();
+    fctx.shadowColor = color;
+    fctx.shadowBlur = 22;
+    fctx.fillStyle = color;
+    fctx.strokeStyle = color;
+    fctx.lineCap = 'round';
+
+    const drawEye = (cx, cy, isRight) => {
+      fctx.save();
+      fctx.translate(cx + lookX, cy + lookY);
+
+      if (isBlinking && mood !== 'dizzy' && mood !== 'happy' && mood !== 'love') {
+        fctx.lineWidth = 10;
+        fctx.beginPath(); fctx.moveTo(-28, 0); fctx.lineTo(28, 0); fctx.stroke();
+      } else if (mood === 'happy') {
+        fctx.lineWidth = 13;
+        fctx.beginPath(); fctx.arc(0, 14, 28, Math.PI * 1.15, Math.PI * 1.85); fctx.stroke();
+      } else if (mood === 'wink' && isRight) {
+        fctx.lineWidth = 12;
+        fctx.beginPath(); fctx.moveTo(-26, -8); fctx.lineTo(18, 2); fctx.lineTo(-26, 14); fctx.stroke();
+      } else if (mood === 'love') {
+        drawHeart(fctx, 0, 8, 30);
+      } else if (mood === 'dizzy') {
+        fctx.lineWidth = 11;
+        fctx.rotate(t * 7 * (isRight ? -1 : 1));
+        fctx.beginPath(); fctx.moveTo(-24, -24); fctx.lineTo(24, 24); fctx.moveTo(24, -24); fctx.lineTo(-24, 24); fctx.stroke();
+      } else {
+        let rx = 27, ry = 48;
+        if (mood === 'shy') ry = 26;
+        else if (mood === 'think') ry = 34;
+        else if (mood === 'surprised') { rx = 31; ry = 54; }
+        else if (mood === 'curious') { rx = isRight ? 32 : 22; ry = isRight ? 54 : 36; }
+        else if (mood === 'speak') { ry = 44 + Math.sin(t * 10) * 5; }
+
+        fctx.beginPath();
+        fctx.ellipse(0, 0, rx, ry, mood === 'shy' ? (isRight ? -0.2 : 0.2) : 0, 0, Math.PI * 2);
+        fctx.fill();
+        fctx.fillStyle = '#ffffff';
+        fctx.shadowBlur = 0;
+        fctx.beginPath(); fctx.arc(-8, -ry * 0.35, 8.5, 0, Math.PI * 2); fctx.fill();
+      }
+      fctx.restore();
+    };
+
+    drawEye(172, 165, false);
+    drawEye(340, 165, true);
+
+    // 腮紅（開心、害羞、愛心、眨眼）
+    if (mood === 'shy' || mood === 'happy' || mood === 'love' || mood === 'wink') {
+      fctx.fillStyle = 'rgba(244, 114, 182, 0.58)';
+      fctx.shadowColor = '#f472b6';
+      fctx.shadowBlur = 18;
+      fctx.beginPath(); fctx.ellipse(118, 218, 24, 12, 0, 0, Math.PI * 2); fctx.fill();
+      fctx.beginPath(); fctx.ellipse(394, 218, 24, 12, 0, 0, Math.PI * 2); fctx.fill();
+    }
+
+    // 嘴巴
+    fctx.save();
+    fctx.translate(256 + lookX * 0.35, 250 + lookY * 0.25);
+    fctx.fillStyle = color;
+    fctx.strokeStyle = color;
+    fctx.shadowColor = color;
+    fctx.shadowBlur = 18;
+    if (mood === 'speak') {
+      const openH = 10 + Math.abs(Math.sin(t * 15)) * 26;
+      const openW = 22 + Math.abs(Math.cos(t * 11)) * 12;
+      fctx.beginPath(); fctx.ellipse(0, 0, openW, openH, 0, 0, Math.PI * 2); fctx.fill();
+    } else if (mood === 'listen' || mood === 'surprised') {
+      fctx.lineWidth = 8;
+      fctx.beginPath(); fctx.arc(0, 2, mood === 'surprised' ? 20 : 16, 0, Math.PI * 2); fctx.stroke();
+    } else if (mood === 'happy' || mood === 'love') {
+      fctx.beginPath(); fctx.arc(0, -8, 28, 0, Math.PI); fctx.fill();
+    } else if (mood === 'shy') {
+      fctx.strokeStyle = '#f472b6'; fctx.lineWidth = 7;
+      fctx.beginPath(); fctx.ellipse(0, 0, 14, 9, 0, 0, Math.PI * 2); fctx.stroke();
+    } else if (mood === 'think' || mood === 'curious') {
+      fctx.lineWidth = 8;
+      fctx.beginPath(); fctx.moveTo(-14, 2); fctx.lineTo(14, -2); fctx.stroke();
+    } else if (mood === 'wink') {
+      fctx.lineWidth = 8;
+      fctx.beginPath(); fctx.arc(0, -10, 26, 0.15 * Math.PI, 0.85 * Math.PI); fctx.stroke();
+    } else {
+      fctx.lineWidth = 8;
+      fctx.beginPath(); fctx.arc(0, -10, 24, 0.2 * Math.PI, 0.8 * Math.PI); fctx.stroke();
+    }
+    fctx.restore();
+    fctx.restore();
+    faceTex.needsUpdate = true;
+  }
+
+  // 滑鼠／手機觸控旋轉與點擊輪換表情
+  const tapMoods = ['happy', 'shy', 'wink', 'love', 'surprised'];
+  let tapIdx = 0;
+  let isDragging = false, lastX = 0, lastY = 0, dragDist = 0;
+  let targetRotY = 0, targetRotX = 0, velY = 0, velX = 0;
+  let lastInteract = 0, bounceVel = 0, bounceY = 0;
+
+  function onDown(x, y) {
+    isDragging = true; lastX = x; lastY = y; dragDist = 0;
+    wrap.style.cursor = 'grabbing';
+    lastInteract = performance.now();
+  }
+  function onMove(x, y) {
+    if (!isDragging) return;
+    const dx = x - lastX, dy = y - lastY;
+    lastX = x; lastY = y;
+    dragDist += Math.hypot(dx, dy);
+    velY = dx * 0.012;
+    velX = dy * 0.01;
+    targetRotY += velY;
+    targetRotX = Math.max(-0.55, Math.min(0.55, targetRotX + velX));
+    lastInteract = performance.now();
+
+    if (Math.abs(dx) > 36) {
+      setLocalMood('dizzy', 2200);
+      if (typeof setFace === 'function') setFace('state-dizzy', 2200);
+    }
+  }
+  function onUp() {
+    if (!isDragging) return;
+    isDragging = false;
+    wrap.style.cursor = 'grab';
+    lastInteract = performance.now();
+    if (dragDist < 10) {
+      bounceVel = 0.15;
+      const nextMood = tapMoods[tapIdx % tapMoods.length];
+      tapIdx++;
+      setLocalMood(nextMood, 2000);
+    }
+  }
+
+  wrap.addEventListener('pointerdown', e => { wrap.setPointerCapture(e.pointerId); onDown(e.clientX, e.clientY); });
+  wrap.addEventListener('pointermove', e => onMove(e.clientX, e.clientY));
+  wrap.addEventListener('pointerup', onUp);
+  wrap.addEventListener('pointercancel', onUp);
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const t = now * 0.001;
+    syncColors();
+    drawFace(t, now);
+
+    const cls = screenEl ? screenEl.className : '';
+    const isSpeak = cls.includes('state-speak');
+    const isThink = cls.includes('state-think');
+
+    if (!isDragging) {
+      targetRotY += velY;
+      targetRotX = Math.max(-0.55, Math.min(0.55, targetRotX + velX));
+      velY *= 0.92;
+      velX *= 0.92;
+      if (now - lastInteract > 2000) {
+        targetRotY += (0 - targetRotY) * 0.05;
+        targetRotX += (0 - targetRotX) * 0.05;
+      }
+    }
+
+    bounceY += bounceVel;
+    bounceVel -= bounceY * 0.18;
+    bounceVel *= 0.82;
+
+    const floatY = Math.sin(t * 2.2) * 0.08 + (isSpeak ? Math.abs(Math.sin(t * 9)) * 0.07 : 0);
+    const tiltZ = isThink || (now < localMoodUntil && localMood === 'curious')
+      ? 0.14
+      : (isSpeak ? Math.sin(t * 6) * 0.07 : Math.sin(t * 1.1) * 0.03);
+
+    petGroup.position.y = floatY + bounceY;
+    petGroup.rotation.y += (targetRotY - petGroup.rotation.y) * 0.18;
+    petGroup.rotation.x += (targetRotX - petGroup.rotation.x) * 0.18;
+    petGroup.rotation.z += (tiltZ - petGroup.rotation.z) * 0.12;
+
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(animate);
+})();
 </script>
 </body>
 </html>
