@@ -254,7 +254,15 @@
     const micBtn = document.getElementById('micBtn');
 
     function saveState() { localStorage.setItem('vivee_state', JSON.stringify(state)); }
-    function updateUI() {
+    
+document.addEventListener("mousedown", (e) => {
+  if (e.target && e.target.closest && e.target.closest("select")) {
+    window.__selectingDropdown = true;
+    setTimeout(() => { window.__selectingDropdown = false; }, 1500);
+  }
+}, true);
+
+function updateUI() {
       document.getElementById('personaLabel').textContent = PERSONAS[state.personaIdx].name;
       document.getElementById('affinityLabel').textContent = state.affinity;
 
@@ -267,9 +275,13 @@
       callChip.classList.toggle('call-active', !!state.callLoop);
     }
 
+    let __voicesReady = false;
     function populateVoices() {
+  if (window.__selectingDropdown || document.activeElement?.tagName === "SELECT") return;
       voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      if (__voicesReady && voiceSelect && voiceSelect.options.length > 0) return;
       voiceSelect.innerHTML = '';
+      __voicesReady = true;
       NEURAL_VOICES.forEach((nv) => {
         const opt = document.createElement('option');
         opt.value = nv.uri;
@@ -369,6 +381,7 @@ function fallbackBrowserSpeak(txt, langHint = "ja-JP", mySeq = __ttsSeq) {
       if (typeof onSpeechFinished === "function") onSpeechFinished();
       return;
     }
+    if (window.__selectingDropdown || document.activeElement?.tagName === "SELECT") return;
     try { window.speechSynthesis.cancel(); } catch (_) {}
     const utter = new SpeechSynthesisUtterance(txt);
     utter.lang = langHint;
@@ -432,14 +445,19 @@ async function speakText(txt, force = false) {
   else if (langTag === "en-US") edgeVoice = "en-US-JennyNeural";
   else if (langTag === "zh-HK") edgeVoice = "zh-HK-HiuMaanNeural";
 
-  const rateVal = parseFloat(document.getElementById("rateSelect")?.value || "1.0");
+  const toneVal = String(document.getElementById("toneSelect")?.value || "natural");
+    let effectiveRate = parseFloat(document.getElementById("rateSelect")?.value || "1.0");
+    if (!Number.isFinite(effectiveRate)) effectiveRate = 1.0;
+    if (toneVal === "bright") effectiveRate = Math.min(1.35, effectiveRate);
+    else if (toneVal === "calm") effectiveRate = Math.max(0.75, effectiveRate);
+    const rateVal = effectiveRate;
   const ratePct = Math.round(((Number.isFinite(rateVal) ? rateVal : 1.0) - 1.0) * 100);
   const rateStr = (ratePct >= 0 ? "+" : "") + ratePct + "%";
 
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 30000);
-    const url = `/api/tts?text=${encodeURIComponent(cleanStr)}&voice=${encodeURIComponent(edgeVoice)}&rate=${encodeURIComponent(rateStr)}`;
+    const url = `/api/tts?text=${encodeURIComponent(cleanStr)}&voice=${encodeURIComponent(edgeVoice)}&rate=${encodeURIComponent(rateStr)}&tone=${encodeURIComponent(toneVal)}`;
     const res = await fetch(url, { signal: ctrl.signal });
     clearTimeout(timer);
 
@@ -461,7 +479,7 @@ async function speakText(txt, force = false) {
     const audioUrl = URL.createObjectURL(blob);
     const audio = new Audio(audioUrl);
     window.currentAudio = audio;
-    audio.playbackRate = Number.isFinite(rateVal) ? rateVal : 1.0;
+    audio.playbackRate = rateVal;
 
     let started = false;
     audio.onplay = () => { started = true; };
@@ -527,13 +545,28 @@ async function speakText(txt, force = false) {
         }
       };
 
+      let speechSendTimer = null;
+      const SPEECH_PAUSE_MS = 1800;
       rec.onresult = (e) => {
-        const transcript = e.results[0][0].transcript;
-        isListening = false;
-        micBtn.classList.remove('listening');
-        window.__lastSendAt = 0;
-        document.getElementById('userInput').value = transcript;
-        if (typeof sendMsg === 'function') sendMsg();
+          const chunks = [];
+          for (let i = 0; i < e.results.length; i++) {
+              if (e.results[i][0] && e.results[i][0].transcript) {
+                  chunks.push(e.results[i][0].transcript);
+              }
+          }
+          const transcript = chunks.join('').trim() || e.results[0][0].transcript;
+          const inputEl = document.getElementById('userInput');
+          if (inputEl) inputEl.value = transcript;
+          if (speechSendTimer) clearTimeout(speechSendTimer);
+          speechSendTimer = setTimeout(() => {
+              speechSendTimer = null;
+              isListening = false;
+              micBtn.classList.remove('listening');
+              window.__lastSendAt = 0;
+              if (inputEl && inputEl.value.trim() && typeof sendMsg === 'function') {
+                  sendMsg();
+              }
+          }, SPEECH_PAUSE_MS);
       };
 
       rec.onerror = (e) => {
@@ -679,7 +712,7 @@ function extractMemory(text) {
   const text = String(input ? input.value : "").trim();
   if (input) {
     input.value = "";
-    input.focus();
+    if (!window.__selectingDropdown && document.activeElement?.tagName !== "SELECT") input.focus();
   }
   if (!text) return;
 
@@ -1022,7 +1055,7 @@ window.saveSettings = saveSettings;
       const mic = document.getElementById("micBtn") || document.querySelector("[onclick*='toggleMic']");
       if (mic) mic.classList.remove("listening");
       const inputEl = document.getElementById("userInput") || document.querySelector("input[type='text'], textarea");
-      if (inputEl) inputEl.focus();
+      if (inputEl && !window.__selectingDropdown && document.activeElement?.tagName !== "SELECT") inputEl.focus();
       const bEl = document.getElementById("bubble");
       if (bEl && /通話中|聆聽中/.test(bEl.textContent || "")) {
         bEl.textContent = "已改用輸入框語音輸入，請直接對輸入框語音輸入後送出。";
@@ -1037,30 +1070,30 @@ window.saveSettings = saveSettings;
   toggleMic = window.toggleMic;
 
   // 輸入框有文字（例如 Fn 聽寫或手機鍵盤語音輸入完成）且未在思考／朗讀時，自動送出
-  let lastSendAt = 0;
-  setInterval(() => {
-    try {
-      const inputEl = document.getElementById("userInput") || document.querySelector("input[type='text'], textarea");
-      if (!inputEl) return;
-      const val = String(inputEl.value || "").trim();
-      const bEl = document.getElementById("bubble");
-      const thinking = bEl && /思考中/.test(bEl.textContent || "");
-      const speaking = (typeof isSpeaking !== "undefined" && isSpeaking) ||
-        (typeof currentAudio !== "undefined" && currentAudio && !currentAudio.paused && !currentAudio.ended);
-      const now = Date.now();
-      if (val && !thinking && !speaking && (now - lastSendAt > 1500)) {
-        lastSendAt = now;
-        if (typeof window.__lastSendAt !== "undefined") window.__lastSendAt = 0;
-        if (typeof sendMsg === "function") {
-          sendMsg();
-        } else {
-          const sendBtn = document.getElementById("sendBtn") ||
-            Array.from(document.querySelectorAll("button")).find((b) => /送出/.test(b.textContent || ""));
-          if (sendBtn) sendBtn.click();
-        }
-      }
-    } catch (_) {}
-  }, 500);
+//   let lastSendAt = 0;
+//   setInterval(() => {
+//     try {
+//       const inputEl = document.getElementById("userInput") || document.querySelector("input[type='text'], textarea");
+//       if (!inputEl) return;
+//       const val = String(inputEl.value || "").trim();
+//       const bEl = document.getElementById("bubble");
+//       const thinking = bEl && /思考中/.test(bEl.textContent || "");
+//       const speaking = (typeof isSpeaking !== "undefined" && isSpeaking) ||
+//         (typeof currentAudio !== "undefined" && currentAudio && !currentAudio.paused && !currentAudio.ended);
+//       const now = Date.now();
+//       if (val && !thinking && !speaking && (now - lastSendAt > 1500)) {
+//         lastSendAt = now;
+//         if (typeof window.__lastSendAt !== "undefined") window.__lastSendAt = 0;
+//         if (typeof sendMsg === "function") {
+//           sendMsg();
+//         } else {
+          // const sendBtn = document.getElementById("sendBtn") ||
+            // Array.from(document.querySelectorAll("button")).find((b) => /送出/.test(b.textContent || ""));
+          // if (sendBtn) sendBtn.click();
+        // }
+      // }
+    // } catch (_) {}
+  // }, 500);
 })();
 
 </script>
