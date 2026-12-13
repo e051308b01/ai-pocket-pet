@@ -1,0 +1,13 @@
+.env
+.env.*
+*.pem
+*.key
+*.crt
+*.bak*
+__pycache__/
+*.pyc
+.DS_Store
+credentials.json
+token.json
+*credentials*.json
+*token*.json

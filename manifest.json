@@ -1,0 +1,15 @@
+{
+  "name": "VIVEE Pocket AI 夥伴",
+  "short_name": "VIVEE AI",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%231e293b'/%3E%3Ccircle cx='35' cy='45' r='8' fill='%2338bdf8'/%3E%3Ccircle cx='65' cy='45' r='8' fill='%2338bdf8'/%3E%3Cpath d='M36 65 Q50 76 64 65' stroke='%2338bdf8' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}
