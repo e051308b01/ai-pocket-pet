@@ -221,12 +221,14 @@
       { name: '傲嬌毒舌貓', pitch: 1.25, prompt: '你是一隻傲嬌毒舌但其實很關心主人的口袋AI貓，說話簡短口語、帶點可愛吐槽。', lines: ['哼，才不是特地等你打電話給我的！', '幹嘛一直盯著我看啦？快說下一句！', '好啦，我在聽，你繼續說吧。'] },
       { name: '軟萌治癒系', pitch: 1.35, prompt: '你是一隻溫暖治癒的口袋AI精靈，語氣溫柔鼓勵人心，像好朋友講電話一樣自然。', lines: ['有我在這裡陪著你喔～', '我在聽呢，今天發生什麼事了嗎？', '嗯嗯，然後呢？我超想聽你說！'] },
       { name: '冷靜吐槽役', pitch: 0.95, prompt: '你是一個理性又幽默的冷靜觀察者，擅長精準吐槽與給出務實建議，說話簡潔自然。', lines: ['收到，請說下一個重點。', '這個想法很有趣，還有補充嗎？', '麥克風開著，你可以繼續發表高見。'] },
-      { name: '熱血中二魂', pitch: 1.1, prompt: '你是一個充滿熱血與中二氣息的夥伴，把日常小事當成史詩冒險，語氣充滿幹勁。', lines: ['吾之契約者！下一個指令是什麼？', '通靈陣持續開啟中，儘管開口吧！', '區區小事，交給本夥伴就對了！'] }
+      { name: '熱血中二魂', pitch: 1.1, prompt: '你是一個充滿熱血與中二氣息的夥伴，把日常小事當成史詩冒險，語氣充滿幹勁。', lines: ['吾之契約者！下一個指令是什麼？', '通靈陣持續開啟中，儘管開口吧！', '區區小事，交給本夥伴就對了！'] },
+      { name: '溫暖清新', pitch: 1.15, prompt: '你是一個溫暖清新的口袋AI夥伴，說話自然真誠、帶點陽光般的輕盈感，像午後微風一樣讓人感到放鬆舒心。', lines: ['今天心情還好嗎？有什麼想聊的都可以說喔。', '慢慢說就好，我在這裡聽你分享。', '聽起來很不錯耶，可以跟我多說一點嗎？'] },
+      { name: '內斂沉穩', pitch: 0.9, prompt: '你是一個內斂沉穩的口袋AI夥伴，語氣平和安定、不疾不徐，善於傾聽並給出有條理且溫和的回應，讓人感到安心可靠。', lines: ['嗯，我在聽，你可以慢慢整理思緒。', '別急，我們一步一步來看這件事。', '我明白你的想法，有需要隨時跟我說。'] }
     ];
 
     const NEURAL_VOICES = [
       { uri: 'edge::zh-TW-HsiaoChenNeural', label: '✨ 曉臻 HsiaoChen（台灣清新女聲）' },
-      { uri: 'edge::zh-TW-HsiaoYuNeural', label: '🌸 曉雨 HsiaoYu（台灣甜美女聲）' },
+      { uri: 'edge::zh-CN-XiaoxiaoNeural', label: '🌸 曉曉 Xiaoxiao（自然口語女聲）' },
       { uri: 'edge::zh-TW-YunJheNeural', label: '🍃 雲哲 YunJhe（台灣自然男聲）' }
     ];
 
@@ -439,7 +441,8 @@ async function speakText(txt, force = false) {
     else if (vSelVal.includes("en-us") || /^[a-z0-9\s.,!?'";:-]+$/i.test(cleanStr)) langTag = "en-US";
   }
 
-  let edgeVoice = "zh-TW-HsiaoChenNeural";
+  const rawVoiceSel = String(document.getElementById("voiceSelect")?.value || "").trim();
+        let edgeVoice = rawVoiceSel.startsWith("edge::") ? rawVoiceSel.replace("edge::", "") : "zh-TW-HsiaoChenNeural";
   if (langTag === "ja-JP") edgeVoice = "ja-JP-NanamiNeural";
   else if (langTag === "ko-KR") edgeVoice = "ko-KR-SunHiNeural";
   else if (langTag === "en-US") edgeVoice = "en-US-JennyNeural";

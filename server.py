@@ -94,7 +94,9 @@ def synthesize_edge_tts_mp3(text: str, voice: str = "", tone: str = "natural", r
         r = "+0%"
 
     async def _run() -> bytes:
-        comm = edge_tts.Communicate(text, edge_voice, rate=r)
+        pitch = "-2Hz" if (edge_voice == "zh-TW-HsiaoChenNeural" and (tone or "natural").strip().lower() == "natural") else "+0Hz"
+        eff_r = "+4%" if (pitch == "-2Hz" and r == "+0%") else r
+        comm = edge_tts.Communicate(text, edge_voice, rate=eff_r, pitch=pitch)
         chunks = []
         async for chunk in comm.stream():
             if chunk["type"] == "audio":
