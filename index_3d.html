@@ -852,9 +852,16 @@ function extractMemory(text) {
   const pObj = pList[pIdx] || pList[0] || { prompt: "你是友善、機智的隨身 AI 寵物。" };
   const memStr = (typeof state !== "undefined" && Array.isArray(state.memories)) ? state.memories.join("； ") : "";
 
+  if (typeof state === "object" && state !== null && !Array.isArray(state.chatHistory)) {
+    state.chatHistory = [];
+  }
+  const __recentHist = (typeof state === "object" && state !== null && Array.isArray(state.chatHistory))
+    ? state.chatHistory.slice(-8).map(m => `${m.role === "user" ? "使用者" : "對方"}：${m.text}`).join("\n")
+    : "";
+  const __histBlock = __recentHist ? `\n【近期對話】\n${__recentHist}` : "";
   const sys = (modeNow === "trans")
     ? `你是隨身即時翻譯機，請將使用者的內容直接翻譯成自然道地的${langRaw}，只輸出譯文。`
-    : `${pObj.prompt} 已知關於使用者的記憶：${memStr || "無"}。請用繁體中文口語回覆，像講電話一樣自然，控制在50字以內。`;
+    : `${pObj.prompt} 已知關於使用者的記憶：${memStr || "無"}。請用繁體中文口語回覆，像講電話一樣自然，控制在50字以內。${__histBlock}`;
 
   const translateGoogle = async (q, targetCode) => {
     const u = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(targetCode)}&dt=t&q=${encodeURIComponent(q)}`;
@@ -906,7 +913,33 @@ function extractMemory(text) {
   };
 
   const finishReply = (outText) => {
-    const cleanOut = String(outText || "").trim() || text;
+    const __rawOut = String(outText || "").trim() || text;
+      
+try {
+  if (typeof state === "object" && state !== null && Array.isArray(state.chatHistory)) {
+    state.chatHistory = state.chatHistory.map(m => ({
+      role: m.role,
+      text: String(m && m.text || "").replace(/^(?:對方|小精靈|AI|助理|助手)\s*[:：]\s*/u, "").trim()
+    })).filter(m => m.text);
+  }
+} catch (_) {}
+
+      const cleanOut = String(__rawOut).replace(/^(?:對方|小精靈|AI|助理|助手)\s*[:：]\s*/u, "").trim() || __rawOut;
+    try {
+      if (typeof state === "object" && state !== null && modeNow !== "trans") {
+        if (!Array.isArray(state.chatHistory)) state.chatHistory = [];
+        const __uTxt = String(typeof text !== "undefined" ? text : "").trim();
+        const __aTxt = String(cleanOut || "").trim();
+        if (__uTxt && __aTxt) {
+          const __last = state.chatHistory[state.chatHistory.length - 1];
+          if (!(__last && __last.role === "assistant" && __last.text === __aTxt)) {
+            state.chatHistory.push({ role: "user", text: __uTxt });
+            state.chatHistory.push({ role: "assistant", text: __aTxt });
+            state.chatHistory = state.chatHistory.slice(-24);
+          }
+        }
+      }
+    } catch (_) {}
     try {
       if (typeof state !== "undefined") {
         state.affinity = (Number(state.affinity) || 0) + 1;
@@ -951,6 +984,15 @@ function extractMemory(text) {
 
     const reply = await callGemini(sys + "\n\n使用者說：" + text);
     if (reply) {
+      if (typeof state === "object" && state !== null) {
+        if (!Array.isArray(state.chatHistory)) state.chatHistory = [];
+        state.chatHistory.push({ role: "user", text: String(text || "").trim() });
+        state.chatHistory.push({ role: "assistant", text: String(reply || "").trim() });
+        state.chatHistory = state.chatHistory.slice(-24);
+        if (typeof saveState === "function") {
+          try { saveState(); } catch (_) {}
+        }
+      }
       finishReply(reply);
     } else {
       setBubble("⚠️ 目前沒有產生回覆內容");
@@ -963,6 +1005,22 @@ function extractMemory(text) {
       "連線稍微卡了一下，等等再陪你好好聊聊～"
     ];
     if (modeNow !== "trans") {
+      try {
+        const __olRes = await fetch("/api/ollama_chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: (__recentHist ? `【近期對話】\n${__recentHist}\n【目前提問】` : "") + text, error: String(err && err.message ? err.message : err) })
+        });
+        if (__olRes.ok) {
+          const __olText = (await __olRes.text()).trim();
+          if (__olText) {
+            finishReply(__olText);
+            return;
+          }
+        }
+      } catch (__olErr) {
+        console.warn("Ollama fallback failed:", __olErr);
+      }
       const __fb = __fallbackReplies[Math.floor(Math.random() * __fallbackReplies.length)];
       finishReply(__fb);
       return;
