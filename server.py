@@ -176,6 +176,8 @@ def _resolve_gemini_key():
         pass
     return ""
 
+from ollama_fallback import pick_ollama_model as _pick_ollama_model, ask_ollama_fallback as _ask_ollama_fallback
+
 def _ask_gemini_shortcut(prompt_text):
     api_key = _resolve_gemini_key()
     if not api_key:
@@ -200,11 +202,31 @@ def _ask_gemini_shortcut(prompt_text):
         cands = data.get("candidates") or []
         parts = (((cands[0] or {}).get("content") or {}).get("parts")) or []
         text = "".join(p.get("text", "") for p in parts if isinstance(p, dict)).strip()
-        return text or "目前沒有收到文字回覆。"
-    except urllib.error.HTTPError as e:
-        return f"Gemini 請求失敗，狀態碼 {e.code}。"
+        _res = text or "目前沒有收到文字回覆。"
+        if not _res:
+            m = _pick_ollama_model()
+            print(f"[MODEL] Ollama ({m}) - empty reply", flush=True)
+            return _ask_ollama_fallback(prompt_text)
+        print("[MODEL] Gemini (gemini-flash-lite-latest)", flush=True)
+        return _res
+        m = _pick_ollama_model()
+        print(f"[MODEL] Ollama ({m}) - gemini error: {e}", flush=True)
+        return _ask_ollama_fallback(prompt_text)
+        _res = f"Gemini 請求失敗，狀態碼 {e.code}。"
+        if not _res:
+            m = _pick_ollama_model()
+            print(f"[MODEL] Ollama ({m}) - empty reply", flush=True)
+            return _ask_ollama_fallback(prompt_text)
+        print("[MODEL] Gemini (gemini-flash-lite-latest)", flush=True)
+        return _res
     except Exception as e:
-        return f"連線發生錯誤：{e}"
+        _res = f"連線發生錯誤：{e}"
+        if not _res:
+            m = _pick_ollama_model()
+            print(f"[MODEL] Ollama ({m}) - empty reply", flush=True)
+            return _ask_ollama_fallback(prompt_text)
+        print("[MODEL] Gemini (gemini-flash-lite-latest)", flush=True)
+        return _res
 
 class PocketAIHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
@@ -221,8 +243,9 @@ class PocketAIHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
-        if parsed.path in ("/", "/index.html"):
-            idx_path = os.path.join(BASE_DIR, "index.html")
+        if parsed.path in ("/", "/index.html", "/index_3d.html"):
+            idx3d_path = os.path.join(BASE_DIR, "index_3d.html")
+            idx_path = idx3d_path if os.path.exists(idx3d_path) else os.path.join(BASE_DIR, "index.html")
             if os.path.exists(idx_path):
                 with open(idx_path, "rb") as hf:
                     content = hf.read()
@@ -326,6 +349,78 @@ class PocketAIHandler(SimpleHTTPRequestHandler):
 
         return super().do_GET()
 
+
+    # --- Layered Memory Store (habits/preferences + short recent context) ---
+    import re as _re_mem
+
+    _MEM_PATH = os.path.join(BASE_DIR, "data", "pet_memory.json")
+
+    def _load_pet_memory():
+        os.makedirs(os.path.dirname(_MEM_PATH), exist_ok=True)
+        if os.path.exists(_MEM_PATH):
+            try:
+                with open(_MEM_PATH, "r", encoding="utf-8") as mf:
+                    d = json.load(mf)
+                    if isinstance(d, dict):
+                        d.setdefault("habits", {})
+                        d.setdefault("recent_turns", [])
+                        return d
+            except Exception:
+                pass
+        return {"habits": {}, "recent_turns": []}
+
+    def _save_pet_memory(mem_obj):
+        os.makedirs(os.path.dirname(_MEM_PATH), exist_ok=True)
+        with open(_MEM_PATH, "w", encoding="utf-8") as mf:
+            json.dump(mem_obj, mf, ensure_ascii=False, indent=2)
+
+    def _classify_habit_topic(text_s):
+        if any(k in text_s for k in ("吃", "喝", "晚餐", "午餐", "早餐", "宵夜", "滷味", "茶", "咖啡", "辣", "甜")):
+            return "飲食習慣"
+        if any(k in text_s for k in ("聽", "音樂", "歌", "巴洛克", "古典", "爵士", "聲音")):
+            return "音樂偏好"
+        if any(k in text_s for k in ("去", "看展", "美術館", "騎車", "旅遊", "行程", "出門")):
+            return "活動與行程"
+        if any(k in text_s for k in ("喜歡", "討厭", "習慣", "偏好", "想要", "不想")):
+            return "個人偏好"
+        return None
+
+    def _update_memory_from_turn(user_q, assistant_a):
+        mem = _load_pet_memory()
+        q = _re_mem.sub(r"\s+", " ", (user_q or "")).strip()
+        a = _re_mem.sub(r"^(?:小精靈|對方|AI|助理|助手)\s*[:：]\s*", "", (assistant_a or "").strip())
+        a = _re_mem.sub(r"\s+", " ", a).strip()
+
+        is_recall_q = any(k in q for k in ("剛剛", "剛才", "前面", "記不記得", "記得嗎", "說了什麼", "吃什麼", "聽什麼"))
+        if q and not is_recall_q:
+            topic = _classify_habit_topic(q)
+            if topic:
+                mem["habits"][topic] = q[:80]
+
+        if q or a:
+            turns = mem.get("recent_turns", [])
+            turns.append({"q": q[:90], "a": a[:90]})
+            mem["recent_turns"] = turns[-2:]
+
+        _save_pet_memory(mem)
+
+    def _build_layered_prompt(raw_prompt):
+        mem = _load_pet_memory()
+        habits = mem.get("habits", {})
+        turns = mem.get("recent_turns", [])
+
+        parts = []
+        if habits:
+            h_lines = "\n".join(f"- {k}：{v}" for k, v in habits.items())
+            parts.append(f"【已知習慣與偏好（同類已更新，請自然參考，不要死板重複或給出跟剛才一樣的建議）】\n{h_lines}")
+        if turns:
+            t_lines = "\n".join(f"- 剛聊到：{t.get('q','')} → 回覆重點：{t.get('a','')}" for t in turns if t.get("q") or t.get("a"))
+            if t_lines:
+                parts.append(f"【最近2輪脈絡（僅供接續話題，嚴禁重複先前建議句式，也不要加「小精靈：」或「對方：」前綴）】\n{t_lines}")
+
+        if parts:
+            return "\n\n".join(parts) + "\n\n【目前提問】\n" + raw_prompt
+        return raw_prompt
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/api/config":
@@ -357,6 +452,27 @@ class PocketAIHandler(SimpleHTTPRequestHandler):
     def do_POST(self):
         import urllib.parse, urllib.request, urllib.error
         parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/ollama_chat":
+            length = int(self.headers.get("Content-Length", "0") or "0")
+            body = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
+            try:
+                payload = json.loads(body)
+            except Exception:
+                payload = {}
+            prompt_text = (payload.get("prompt") or payload.get("text") or "").strip()
+            m = _pick_ollama_model()
+            print(f"[MODEL] Ollama ({m}) - /api/ollama_chat", flush=True)
+            __layered_q = prompt_text.split("【目前提問】")[-1].strip() if "【目前提問】" in prompt_text else prompt_text
+            __enriched_prompt = _build_layered_prompt(prompt_text)
+            reply = _ask_ollama_fallback(__enriched_prompt)
+            _update_memory_from_turn(__layered_q, reply)
+            raw = reply.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+            return
         if parsed.path != "/api/shortcut":
             raw = b"Not found"
             self.send_response(404)
@@ -433,14 +549,28 @@ class PocketAIHandler(SimpleHTTPRequestHandler):
                 self.wfile.write(raw)
                 return
 
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key={api_key}"
-            req_body = json.dumps({"contents": [{"parts": [{"text": "請用繁體中文簡潔回答，適合語音朗讀，避免 Markdown 符號：\n" + prompt_text}]}]}).encode("utf-8")
-            req = urllib.request.Request(url, data=req_body, headers={"Content-Type": "application/json"}, method="POST")
-            with urllib.request.urlopen(req, timeout=25) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            cands = data.get("candidates") or []
-            parts = (((cands[0] or {}).get("content") or {}).get("parts")) or []
-            reply = "".join(p.get("text", "") for p in parts if isinstance(p, dict)).strip() or "沒有收到文字回覆。"
+            try:
+                if not api_key:
+                    raise RuntimeError("missing gemini api_key")
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key={api_key}"
+                prompt_payload = {"contents": [{"parts": [{"text": "請用繁體中文簡潔回答，適合語音朗讀，避免 Markdown 符號：\n" + prompt_text}]}]}
+                req_body = json.dumps(prompt_payload).encode("utf-8")
+                req = urllib.request.Request(url, data=req_body, headers={"Content-Type": "application/json"}, method="POST")
+                with urllib.request.urlopen(req, timeout=25) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                    cands = data.get("candidates") or []
+                    parts = (((cands[0] or {}).get("content") or {}).get("parts")) or []
+                    reply = "".join(p.get("text", "") for p in parts if isinstance(p, dict)).strip()
+                if reply:
+                    print("[MODEL] Gemini (gemini-flash-lite-latest)", flush=True)
+                else:
+                    m = _pick_ollama_model()
+                    print(f"[MODEL] Ollama ({m}) - empty gemini reply", flush=True)
+                    reply = _ask_ollama_fallback(prompt_text)
+            except Exception as gem_err:
+                m = _pick_ollama_model()
+                print(f"[MODEL] Ollama ({m}) - gemini fallback: {gem_err}", flush=True)
+                reply = _ask_ollama_fallback(prompt_text)
             raw = reply.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
@@ -459,6 +589,24 @@ class PocketAIHandler(SimpleHTTPRequestHandler):
 def _shortcut_do_POST(self):
     import urllib.parse, urllib.request, urllib.error
     parsed = urllib.parse.urlparse(self.path)
+    if parsed.path == "/api/ollama_chat":
+        length = int(self.headers.get("Content-Length", "0") or "0")
+        body = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
+        try:
+            payload = json.loads(body)
+        except Exception:
+            payload = {}
+        prompt_text = (payload.get("prompt") or payload.get("text") or "").strip()
+        m = _pick_ollama_model()
+        print(f"[MODEL] Ollama ({m}) - /api/ollama_chat", flush=True)
+        reply = _ask_ollama_fallback(prompt_text)
+        raw = reply.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+        return
     if parsed.path != "/api/shortcut":
         raw = b"Not found"
         self.send_response(404)
